@@ -43,7 +43,7 @@ colcon test-result --all --verbose
 ros2 launch robot_bringup simulation.launch.py
 ```
 
-不想启动 RViz 时加 `rviz:=false`。RViz 固定坐标系为 `odom`，显示机器人模型、TF、`/odom` 轨迹、`/scan`、`/map`、Nav2 代价地图与 `/plan`，以及 `/task_markers` 航点（青色为巡逻、橙色为返航、黄色为暂停、红色球为当前目标）。
+不想启动 RViz 时加 `rviz:=false`。RViz 固定坐标系为 `odom`，显示机器人模型、TF、`/odom` 轨迹、`/scan`、`/map`、Nav2 代价地图与 `/plan`、`/task_markers` 航点（青色为巡逻、橙色为返航、黄色为暂停、红色球为当前目标），以及 `indoor_scene` 发布的公寓场景（地板、墙体、门洞、家具）。场景几何同时驱动 `indoor_world.sdf` 和 `demo_map.pgm`，三种表示保持一致。
 
 向点控制器发送一个 `odom` 坐标系目标：
 

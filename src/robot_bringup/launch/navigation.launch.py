@@ -71,6 +71,16 @@ def generate_launch_description():
                 output="screen",
             ),
             Node(
+                package="robot_bringup",
+                executable="indoor_scene.py",
+                name="indoor_scene",
+                parameters=[
+                    {"use_sim_time": ParameterValue(use_sim_time, value_type=bool)}
+                ],
+                output="screen",
+                condition=IfCondition(LaunchConfiguration("rviz")),
+            ),
+            Node(
                 package="rviz2",
                 executable="rviz2",
                 name="rviz2",

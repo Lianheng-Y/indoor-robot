@@ -82,7 +82,7 @@ base_driver --/cmd_vel_safe（限幅 + 超时停车）
 | `gazebo.launch.py` | Gazebo `gz-sim-diff-drive-system` | Nav2 | AMCL |
 | `real_robot.launch.py` | `ros2_control` + `velocity_safety_node` | 无（需要时另启 Nav2） | `diff_drive_controller` |
 
-四个 launch 都支持 `rviz:=true/false`（默认 `true`），加载 `config/rviz/default.rviz`，固定坐标系 `odom`。`task_manager` 在 `/task_markers` 发布 `MarkerArray`（航点球、连线、序号、当前目标高亮），颜色随任务状态变化。
+四个 launch 都支持 `rviz:=true/false`（默认 `true`），加载 `config/rviz/default.rviz`，固定坐标系 `odom`。`task_manager` 在 `/task_markers` 发布 `MarkerArray`（航点球、连线、序号、当前目标高亮），颜色随任务状态变化。`indoor_scene.py` 在 `/environment_markers` 发布公寓场景（地板、墙、家具），并可用 `--write-sdf` / `--write-map` 重新生成 `indoor_world.sdf` 和 `demo_map.pgm`——改场景只改 `indoor_scene.py` 里的几何，三种表示不要手改漂移。默认巡逻点 `(1,0) (1,1) (0,0)` 在客厅空地上，不要把家具或墙放进这个区域。
 
 必须避免的冲突（README 已写明，很容易重新引入）：
 
