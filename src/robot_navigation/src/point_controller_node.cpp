@@ -47,21 +47,6 @@ bool valid_orientation(const geometry_msgs::msg::Quaternion & q)
 {
   return q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w > 1e-12;
 }
-
-double yaw_from_quaternion(const geometry_msgs::msg::Quaternion & q)
-{
-  const double norm = std::sqrt(q.x * q.x + q.y * q.y + q.z * q.z + q.w * q.w);
-  if (!std::isfinite(norm) || norm <= 1e-12) {
-    return 0.0;
-  }
-  const double x = q.x / norm;
-  const double y = q.y / norm;
-  const double z = q.z / norm;
-  const double w = q.w / norm;
-  return std::atan2(
-    2.0 * (w * z + x * y),
-    1.0 - 2.0 * (y * y + z * z));
-}
 }  // namespace
 
 class PointController final : public rclcpp::Node
@@ -108,32 +93,23 @@ public:
             get_logger(), "Rejected odometry containing non-finite or invalid pose/velocity");
           return;
         }
-        const double x = message->pose.pose.position.x;
-        const double y = message->pose.pose.position.y;
-        if (filtered_odom_received_ && std::hypot(x - filtered_x_, y - filtered_y_) > max_odom_jump_) {
+        const double raw_yaw = robot_navigation::yaw_from_quaternion(message->pose.pose.orientation);
+        odom_filter_.update(
+          message->pose.pose.position.x, message->pose.pose.position.y, raw_yaw,
+          odom_filter_alpha_, max_odom_jump_);
+        if (!odom_filter_.accepted()) {
           RCLCPP_WARN(get_logger(), "Rejected odometry position jump; retaining last estimate");
           return;
         }
-        const double raw_yaw = yaw_from_quaternion(message->pose.pose.orientation);
-        if (!filtered_odom_received_) {
-          filtered_x_ = x; filtered_y_ = y; filtered_yaw_ = raw_yaw;
-        } else {
-          filtered_x_ = odom_filter_alpha_ * x + (1.0 - odom_filter_alpha_) * filtered_x_;
-          filtered_y_ = odom_filter_alpha_ * y + (1.0 - odom_filter_alpha_) * filtered_y_;
-          const double yaw_delta = std::remainder(raw_yaw - filtered_yaw_, 2.0 * M_PI);
-          filtered_yaw_ = std::remainder(filtered_yaw_ + odom_filter_alpha_ * yaw_delta, 2.0 * M_PI);
-        }
         odometry_ = *message;
-        odometry_.pose.pose.position.x = filtered_x_;
-        odometry_.pose.pose.position.y = filtered_y_;
+        odometry_.pose.pose.position.x = odom_filter_.x();
+        odometry_.pose.pose.position.y = odom_filter_.y();
         tf2::Quaternion filtered_orientation;
-        filtered_orientation.setRPY(0.0, 0.0, filtered_yaw_);
+        filtered_orientation.setRPY(0.0, 0.0, odom_filter_.yaw());
         odometry_.pose.pose.orientation.x = filtered_orientation.x();
         odometry_.pose.pose.orientation.y = filtered_orientation.y();
         odometry_.pose.pose.orientation.z = filtered_orientation.z();
         odometry_.pose.pose.orientation.w = filtered_orientation.w();
-        odometry_received_ = true;
-        filtered_odom_received_ = true;
         last_odom_time_ = std::chrono::steady_clock::now();
       });
     command_pub_ = create_publisher<geometry_msgs::msg::Twist>("cmd_vel", rclcpp::QoS(10));
@@ -174,7 +150,6 @@ public:
         }
         active_goal_ = goal_handle;
         target_ = goal_handle->get_goal()->target_pose;
-        phase_ = Phase::DRIVING;
         last_command_ = geometry_msgs::msg::Twist();
         goal_start_time_ = std::chrono::steady_clock::now();
         RCLCPP_INFO(
@@ -247,7 +222,7 @@ private:
     }
 
     const auto steady_now = std::chrono::steady_clock::now();
-    if (!odometry_received_) {
+    if (!odom_filter_.received()) {
       const double waiting_seconds =
         std::chrono::duration<double>(steady_now - goal_start_time_).count();
       if (waiting_seconds > odom_timeout_) {
@@ -277,33 +252,29 @@ private:
       return;
     }
 
-    const double yaw = yaw_from_quaternion(odometry_.pose.pose.orientation);
-    geometry_msgs::msg::Twist command;
-    if (distance <= position_tolerance_) {
-      phase_ = Phase::ALIGNING;
-      const double target_yaw = yaw_from_quaternion(target_.pose.orientation);
-      const double yaw_error = std::remainder(target_yaw - yaw, 2.0 * M_PI);
-      if (robot_navigation::should_stop_at_goal(
-          distance, yaw_error, position_tolerance_, yaw_tolerance_)) {
-        stop();
-        auto result = std::make_shared<NavigateToPose::Result>();
-        result->success = true; result->message = "goal position and orientation reached";
-        active_goal_->succeed(result); active_goal_.reset();
-        RCLCPP_INFO(get_logger(), "Goal position and orientation reached");
-        return;
-      }
-      command.angular.z = std::clamp(angular_gain_ * yaw_error, -max_angular_speed_, max_angular_speed_);
-    } else {
-      double heading_error = std::remainder(std::atan2(dy, dx) - yaw, 2.0 * M_PI);
-      double direction = 1.0;
-      if (allow_reverse_ && std::abs(heading_error) > M_PI_2) {
-        heading_error = std::remainder(heading_error + M_PI, 2.0 * M_PI);
-        direction = -1.0;
-      }
-      command.angular.z = std::clamp(angular_gain_ * heading_error, -max_angular_speed_, max_angular_speed_);
-      const double alignment = std::max(0.0, std::cos(heading_error));
-      command.linear.x = direction * std::min(linear_gain_ * distance, max_linear_speed_) * alignment;
+    const double yaw = odom_filter_.yaw();
+    const double target_yaw = robot_navigation::yaw_from_quaternion(target_.pose.orientation);
+    const auto drive = robot_navigation::compute_point_command(
+      distance, dx, dy, yaw, target_yaw,
+      position_tolerance_, yaw_tolerance_,
+      linear_gain_, angular_gain_,
+      max_linear_speed_, max_angular_speed_,
+      allow_reverse_);
+
+    if (drive.reached) {
+      stop();
+      auto result = std::make_shared<NavigateToPose::Result>();
+      result->success = true;
+      result->message = "goal position and orientation reached";
+      active_goal_->succeed(result);
+      active_goal_.reset();
+      RCLCPP_INFO(get_logger(), "Goal position and orientation reached");
+      return;
     }
+
+    geometry_msgs::msg::Twist command;
+    command.linear.x = drive.linear_x;
+    command.angular.z = drive.angular_z;
     publish_command(command, dt);
 
     auto feedback = std::make_shared<NavigateToPose::Feedback>();
@@ -327,16 +298,10 @@ private:
   double max_angular_decel_;
   double command_smoothing_alpha_;
   double max_odom_jump_;
+  double odom_filter_alpha_;
   bool allow_reverse_{false};
   std::string goal_frame_;
-  bool odometry_received_{false};
-  bool filtered_odom_received_{false};
-  double filtered_x_{0.0};
-  double filtered_y_{0.0};
-  double filtered_yaw_{0.0};
-  double odom_filter_alpha_{0.35};
-  enum class Phase { DRIVING, ALIGNING };
-  Phase phase_{Phase::DRIVING};
+  robot_navigation::OdometryFilter odom_filter_;
   geometry_msgs::msg::Twist last_command_;
   std::chrono::steady_clock::time_point last_control_time_{std::chrono::steady_clock::now()};
   std::chrono::steady_clock::time_point last_odom_time_;

@@ -189,10 +189,10 @@ allow_reverse: false
 
 ## 包结构
 
+- `robot_interfaces`：`NavigateToPose` / `NavigateWaypoints` 等 action 定义
 - `robot_base_driver`：独立速度安全层和仅供开发使用的运动学模拟器
 - `robot_navigation`：独立的里程计反馈点控制器，不承担路径规划
-- `robot_tasks`：巡航/返航任务状态机
-- `robot_tasks`：强类型多航点 Action、暂停/恢复、重试/跳过、持久化和低电量返航
+- `robot_tasks`：巡航/返航任务状态机，支持暂停/恢复、重试/跳过、持久化和低电量返航
 - `robot_description`：参数化 Xacro、传感器模型、Gazebo 插件和仿真世界
 - `robot_bringup`：轻量模式与 Nav2 模式 launch、参数和示例地图
 - `docker`：ROS 2 Humble 构建环境

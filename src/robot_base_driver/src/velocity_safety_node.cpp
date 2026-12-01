@@ -43,9 +43,9 @@ private:
   void publish_safe_command()
   {
     geometry_msgs::msg::Twist safe;
-    const double command_age = std::chrono::duration<double>(
-      std::chrono::steady_clock::now() - last_command_).count();
-    if (command_received_ && command_age <= command_timeout_) {
+    if (command_received_ &&
+      robot_base_driver::command_fresh(std::chrono::steady_clock::now(), last_command_, command_timeout_))
+    {
       safe.linear.x = std::clamp(command_.linear.x, -max_linear_speed_, max_linear_speed_);
       safe.angular.z = std::clamp(command_.angular.z, -max_angular_speed_, max_angular_speed_);
     }
