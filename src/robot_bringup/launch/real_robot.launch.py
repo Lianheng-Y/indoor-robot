@@ -3,6 +3,7 @@ from pathlib import Path
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument
+from launch.conditions import IfCondition
 from launch.substitutions import Command, LaunchConfiguration
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
@@ -42,6 +43,11 @@ def generate_launch_description():
             DeclareLaunchArgument("can_interface", default_value="can0"),
             DeclareLaunchArgument("encoder_cpr", default_value="4096"),
             DeclareLaunchArgument("gear_ratio", default_value="1.0"),
+            DeclareLaunchArgument(
+                "rviz",
+                default_value="true",
+                description="Start RViz with the shared visualization config",
+            ),
             Node(
                 package="robot_state_publisher",
                 executable="robot_state_publisher",
@@ -85,6 +91,17 @@ def generate_launch_description():
                 executable="spawner",
                 arguments=["diff_drive_controller", "--controller-manager", "/controller_manager"],
                 output="screen",
+            ),
+            Node(
+                package="rviz2",
+                executable="rviz2",
+                name="rviz2",
+                arguments=["-d", str(bringup_share / "config" / "rviz" / "default.rviz")],
+                parameters=[
+                    {"use_sim_time": ParameterValue(use_sim_time, value_type=bool)}
+                ],
+                output="screen",
+                condition=IfCondition(LaunchConfiguration("rviz")),
             ),
         ]
     )

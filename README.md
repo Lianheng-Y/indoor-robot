@@ -37,11 +37,13 @@ colcon test-result --all --verbose
 
 ### 轻量点控制模式
 
-启动运动学底盘、点控制器和巡航任务管理器（默认保持静止）：
+启动运动学底盘、点控制器和巡航任务管理器（默认保持静止），并打开 RViz：
 
 ```bash
 ros2 launch robot_bringup simulation.launch.py
 ```
+
+不想启动 RViz 时加 `rviz:=false`。RViz 固定坐标系为 `odom`，显示机器人模型、TF、`/odom` 轨迹、`/scan`、`/map`、Nav2 代价地图与 `/plan`，以及 `/task_markers` 航点（青色为巡逻、橙色为返航、黄色为暂停、红色球为当前目标）。
 
 向点控制器发送一个 `odom` 坐标系目标：
 
@@ -178,6 +180,7 @@ allow_reverse: false
 | --- | --- | --- | --- |
 | `/task_command` | `std_msgs/msg/String` | 输入 | `patrol`、`home` 或 `stop` |
 | `/task_status` | `std_msgs/msg/String` | 输出 | 当前任务状态 |
+| `/task_markers` | `visualization_msgs/msg/MarkerArray` | 输出 | RViz 航点、巡逻连线与当前目标 |
 | `/navigate_waypoints` | `robot_interfaces/action/NavigateWaypoints` | 输入/输出 | 多航点任务、取消、结果和进度反馈 |
 | `/navigate_to_pose` | `robot_interfaces/action/NavigateToPose` 或 `nav2_msgs/action/NavigateToPose` | 输入/输出 | 取决于启动的导航模式 |
 | `/scan` | `sensor_msgs/msg/LaserScan` | Nav2 输入 | 定位和动态障碍物观测 |

@@ -3,6 +3,7 @@ from pathlib import Path
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
@@ -42,6 +43,11 @@ def generate_launch_description():
                 "params_file",
                 default_value=str(bringup_share / "config" / "nav2_params.yaml"),
             ),
+            DeclareLaunchArgument(
+                "rviz",
+                default_value="true",
+                description="Start RViz with the shared visualization config",
+            ),
             Node(
                 package="robot_state_publisher",
                 executable="robot_state_publisher",
@@ -63,6 +69,17 @@ def generate_launch_description():
                     {"use_sim_time": ParameterValue(use_sim_time, value_type=bool)},
                 ],
                 output="screen",
+            ),
+            Node(
+                package="rviz2",
+                executable="rviz2",
+                name="rviz2",
+                arguments=["-d", str(bringup_share / "config" / "rviz" / "default.rviz")],
+                parameters=[
+                    {"use_sim_time": ParameterValue(use_sim_time, value_type=bool)}
+                ],
+                output="screen",
+                condition=IfCondition(LaunchConfiguration("rviz")),
             ),
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(str(nav2_share / "launch" / "bringup_launch.py")),

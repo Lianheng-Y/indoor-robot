@@ -82,6 +82,8 @@ base_driver --/cmd_vel_safe（限幅 + 超时停车）
 | `gazebo.launch.py` | Gazebo `gz-sim-diff-drive-system` | Nav2 | AMCL |
 | `real_robot.launch.py` | `ros2_control` + `velocity_safety_node` | 无（需要时另启 Nav2） | `diff_drive_controller` |
 
+四个 launch 都支持 `rviz:=true/false`（默认 `true`），加载 `config/rviz/default.rviz`，固定坐标系 `odom`。`task_manager` 在 `/task_markers` 发布 `MarkerArray`（航点球、连线、序号、当前目标高亮），颜色随任务状态变化。
+
 必须避免的冲突（README 已写明，很容易重新引入）：
 
 - 不要把 `simulation.launch.py` 和 Nav2 一起启动：静态 `map -> odom` 会与 AMCL 冲突。

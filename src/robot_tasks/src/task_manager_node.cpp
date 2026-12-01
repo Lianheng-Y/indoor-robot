@@ -14,6 +14,7 @@
 #include <robot_interfaces/action/navigate_waypoints.hpp>
 #include <sensor_msgs/msg/battery_state.hpp>
 #include <std_msgs/msg/string.hpp>
+#include <visualization_msgs/msg/marker_array.hpp>
 #include "robot_tasks/task_policy.hpp"
 
 using namespace std::chrono_literals;
@@ -58,6 +59,8 @@ public:
 
     status_pub_ = create_publisher<std_msgs::msg::String>(
       "task_status", rclcpp::QoS(1).transient_local());
+    marker_pub_ = create_publisher<visualization_msgs::msg::MarkerArray>(
+      "task_markers", rclcpp::QoS(1).transient_local());
     command_sub_ = create_subscription<std_msgs::msg::String>(
       "task_command", 10,
       [this](std_msgs::msg::String::ConstSharedPtr m) { command(m->data); });
@@ -250,6 +253,7 @@ private:
 
   void tick() {
     feedback();
+    publish_markers();
     if (task_handle_ && task_handle_->is_canceling()) {
       cancel_nav();
       auto r = std::make_shared<Waypoints::Result>();
@@ -367,6 +371,95 @@ private:
     task_handle_->publish_feedback(f);
   }
 
+  void publish_markers() {
+    visualization_msgs::msg::MarkerArray markers;
+    visualization_msgs::msg::Marker clear;
+    clear.action = visualization_msgs::msg::Marker::DELETEALL;
+    markers.markers.push_back(clear);
+    if (!waypoints_.empty()) {
+      visualization_msgs::msg::Marker header_sample;
+      header_sample.header.frame_id = frame_;
+      header_sample.header.stamp = now();
+      const auto header = header_sample.header;
+      const auto color = marker_color();
+
+      visualization_msgs::msg::Marker spheres;
+      spheres.header = header;
+      spheres.ns = "waypoints";
+      spheres.id = 0;
+      spheres.type = visualization_msgs::msg::Marker::SPHERE_LIST;
+      spheres.action = visualization_msgs::msg::Marker::ADD;
+      spheres.pose.orientation.w = 1.0;
+      spheres.scale.x = spheres.scale.y = spheres.scale.z = 0.16;
+      spheres.color = color;
+      for (const auto & p : waypoints_) spheres.points.push_back(p.pose.position);
+      markers.markers.push_back(spheres);
+
+      if (waypoints_.size() >= 2) {
+        visualization_msgs::msg::Marker line;
+        line.header = header;
+        line.ns = "path";
+        line.id = 1;
+        line.type = visualization_msgs::msg::Marker::LINE_STRIP;
+        line.action = visualization_msgs::msg::Marker::ADD;
+        line.pose.orientation.w = 1.0;
+        line.scale.x = 0.04;
+        line.color = color;
+        line.color.a = 0.55F;
+        for (const auto & p : waypoints_) line.points.push_back(p.pose.position);
+        if (loop_ && waypoints_.size() > 2) {
+          line.points.push_back(waypoints_.front().pose.position);
+        }
+        markers.markers.push_back(line);
+      }
+
+      for (std::size_t i = 0; i < waypoints_.size(); ++i) {
+        visualization_msgs::msg::Marker text;
+        text.header = header;
+        text.ns = "labels";
+        text.id = static_cast<int32_t>(i + 10);
+        text.type = visualization_msgs::msg::Marker::TEXT_VIEW_FACING;
+        text.action = visualization_msgs::msg::Marker::ADD;
+        text.pose = waypoints_[i].pose;
+        text.pose.position.z += 0.25;
+        text.scale.z = 0.18;
+        text.color = color;
+        text.text = std::to_string(i + 1);
+        markers.markers.push_back(text);
+      }
+
+      if (index_ < waypoints_.size()) {
+        visualization_msgs::msg::Marker current;
+        current.header = header;
+        current.ns = "current";
+        current.id = 2;
+        current.type = visualization_msgs::msg::Marker::SPHERE;
+        current.action = visualization_msgs::msg::Marker::ADD;
+        current.pose = waypoints_[index_].pose;
+        current.scale.x = current.scale.y = current.scale.z = 0.28;
+        current.color.r = 1.0F;
+        current.color.g = 0.25F;
+        current.color.b = 0.25F;
+        current.color.a = 1.0F;
+        markers.markers.push_back(current);
+      }
+    }
+    marker_pub_->publish(markers);
+  }
+
+  std_msgs::msg::ColorRGBA marker_color() const {
+    std_msgs::msg::ColorRGBA c;
+    c.a = 1.0F;
+    if (state_ == State::RETURNING_HOME) {
+      c.r = 1.0F; c.g = 0.55F; c.b = 0.0F;
+    } else if (state_ == State::PAUSED) {
+      c.r = 1.0F; c.g = 0.9F; c.b = 0.1F;
+    } else {
+      c.r = 0.15F; c.g = 0.8F; c.b = 1.0F;
+    }
+    return c;
+  }
+
   void publish(const std::string & s) {
     std_msgs::msg::String m;
     m.data = s;
@@ -406,6 +499,7 @@ private:
   std::shared_ptr<TaskHandle> task_handle_;
   rclcpp_action::Server<Waypoints>::SharedPtr task_server_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr status_pub_;
+  rclcpp::Publisher<visualization_msgs::msg::MarkerArray>::SharedPtr marker_pub_;
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr command_sub_;
   rclcpp::Subscription<sensor_msgs::msg::BatteryState>::SharedPtr battery_sub_;
   rclcpp::TimerBase::SharedPtr timer_, startup_timer_;
