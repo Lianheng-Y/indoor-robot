@@ -206,7 +206,7 @@ private:
   void control()
   {
     if (!active_goal_) {
-      stop();
+      // Idle: do not spam zero cmd_vel, so a teleop publisher can drive the base.
       return;
     }
 

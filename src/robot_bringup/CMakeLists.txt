@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.16)
 project(robot_bringup)
 find_package(ament_cmake REQUIRED)
 install(DIRECTORY launch config maps DESTINATION share/${PROJECT_NAME})
-install(PROGRAMS scripts/indoor_scene.py DESTINATION lib/${PROJECT_NAME})
+install(PROGRAMS scripts/indoor_scene.py scripts/goal_relay.py scripts/wasd_teleop.py DESTINATION lib/${PROJECT_NAME})
 ament_package()
 
 if(BUILD_TESTING)
