@@ -84,7 +84,7 @@ base_driver --/cmd_vel_safe（限幅 + 超时停车）
 
 四个 launch 都支持 `rviz:=true/false`（默认 `true`），加载 `config/rviz/default.rviz`，固定坐标系 `odom`。`task_manager` 在 `/task_markers` 发布 `MarkerArray`（航点球、连线、序号、当前目标高亮），颜色随任务状态变化。`indoor_scene.py` 在 `/environment_markers` 发布公寓场景（地板、墙、家具），并可用 `--write-sdf` / `--write-map` 重新生成 `indoor_world.sdf` 和 `demo_map.pgm`——改场景只改 `indoor_scene.py` 里的几何，三种表示不要手改漂移。默认巡逻点 `(1,0) (1,1) (0,0)` 在客厅空地上，不要把家具或墙放进这个区域。
 
-轻量模式手动控制：`simulation.launch.py` 额外启动 `goal_relay.py`，把 RViz 2D Goal Pose（`/goal_pose`）转发给 `/navigate_to_pose`，**不要**加到 Nav2 模式（会和 BT Navigator 抢 `/goal_pose`）。键盘遥控用 `ros2 run robot_bringup wasd_teleop`（WASD/方向键、Shift 冲刺、空格急停，按住生效松开即停），需要在真实终端运行。点控制器空闲时不再刷零速 `/cmd_vel`，否则会和遥控打架。
+轻量模式手动控制：`simulation.launch.py` 额外启动 `goal_relay.py`，把 RViz 2D Goal Pose（`/goal_pose`）转发给 `/navigate_to_pose`，**不要**加到 Nav2 模式（会和 BT Navigator 抢 `/goal_pose`）。键盘遥控用 `ros2 run robot_bringup wasd_teleop`（标准 WASD/方向键：W 前 S 后 A 左 D 右，Shift 冲刺、空格急停，按住生效松开即停），需要在真实终端运行。点控制器空闲时不再刷零速 `/cmd_vel`，否则会和遥控打架。
 
 必须避免的冲突（README 已写明，很容易重新引入）：
 

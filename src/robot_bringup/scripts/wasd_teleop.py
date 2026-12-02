@@ -20,11 +20,10 @@ from geometry_msgs.msg import Twist
 HELP = """
  WASD 遥控
  ┌─────────┬──────────────────────────┐
- │ W        │ 前进                      │
- │ D        │ 后退                      │
- │ A        │ 左转                      │
- │ S        │ 右转                      │
- │ ↑ ↓ ← → │ 前 / 后 / 左转 / 右转      │
+ │ W / ↑    │ 前进                      │
+ │ S / ↓    │ 后退                      │
+ │ A / ←    │ 左转                      │
+ │ D / →    │ 右转                      │
  │ Q        │ 左前弧线                   │
  │ E        │ 右前弧线                   │
  │ Space    │ 急停                      │
@@ -58,11 +57,11 @@ def apply_key(key: str, keys: KeyState) -> bool:
     k = key.lower()
     if k == "w" or key == "UP":
         keys.set(1.0, 0.0, boost)
-    elif k == "d" or key == "DOWN":
+    elif k == "s" or key == "DOWN":
         keys.set(-1.0, 0.0, boost)
     elif k == "a" or key == "LEFT":
         keys.set(0.0, 1.0, boost)
-    elif k == "s" or key == "RIGHT":
+    elif k == "d" or key == "RIGHT":
         keys.set(0.0, -1.0, boost)
     elif k == "q":
         keys.set(0.7, 0.6, boost)
