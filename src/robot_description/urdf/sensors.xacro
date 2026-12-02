@@ -15,14 +15,7 @@
         <origin xyz="0 0 0.035"/>
         <geometry><cylinder radius="0.06" length="0.07"/></geometry>
       </collision>
-    </link>
-    <joint name="lidar_joint" type="fixed">
-      <origin xyz="${xyz}"/>
-      <parent link="${parent}"/>
-      <child link="lidar_link"/>
-    </joint>
-    <gazebo reference="lidar_link">
-      <sensor name="lidar" type="gpu_lidar">
+      <sensor name="lidar" type="lidar">
         <always_on>true</always_on>
         <update_rate>15.0</update_rate>
         <visualize>true</visualize>
@@ -44,17 +37,20 @@
           </range>
         </lidar>
       </sensor>
-    </gazebo>
+    </link>
+    <joint name="lidar_joint" type="fixed">
+      <origin xyz="${xyz}"/>
+      <parent link="${parent}"/>
+      <child link="lidar_link"/>
+    </joint>
   </xacro:macro>
 
   <xacro:macro name="imu_sensor" params="parent xyz">
-    <link name="imu_link"/>
-    <joint name="imu_joint" type="fixed">
-      <origin xyz="${xyz}"/>
-      <parent link="${parent}"/>
-      <child link="imu_link"/>
-    </joint>
-    <gazebo reference="imu_link">
+    <link name="imu_link">
+      <inertial>
+        <mass value="0.05"/>
+        <inertia ixx="0.00005" ixy="0" ixz="0" iyy="0.00005" iyz="0" izz="0.00005"/>
+      </inertial>
       <sensor name="imu" type="imu">
         <always_on>true</always_on>
         <update_rate>100.0</update_rate>
@@ -62,6 +58,11 @@
         <topic>/imu</topic>
         <gz_frame_id>imu_link</gz_frame_id>
       </sensor>
-    </gazebo>
+    </link>
+    <joint name="imu_joint" type="fixed">
+      <origin xyz="${xyz}"/>
+      <parent link="${parent}"/>
+      <child link="imu_link"/>
+    </joint>
   </xacro:macro>
 </robot>

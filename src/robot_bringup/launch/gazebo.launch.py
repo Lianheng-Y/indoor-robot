@@ -79,6 +79,7 @@ def generate_launch_description():
                     "/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan",
                     "/imu@sensor_msgs/msg/Imu[gz.msgs.IMU",
                     "/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V",
+                    "/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model",
                 ],
                 parameters=[{"use_sim_time": ParameterValue(use_sim_time, value_type=bool)}],
                 output="screen",
