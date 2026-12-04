@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## 项目概述
 
-ROS 2 Humble 室内差速移动机器人工作空间。四种运行模式共享同一套参数：轻量点控制栈、Nav2 传感器导航、Gazebo Sim 物理仿真、`ros2_control` 真实底盘。README.md 和面向用户的文档使用中文。
+ROS 2 Humble 室内差速移动机器人工作空间。四种运行模式共享同一套参数：轻量点控制栈、Nav2 传感器导航、Gazebo Sim 物理仿真、`ros2_control` 真实底盘。simulation / navigation / real_robot 用 MuJoCo 窗口展示公寓场景，Gazebo 模式仍用 Gazebo 自带 GUI + RViz。README.md 和面向用户的文档使用中文。
 
 ## 构建与测试
 
@@ -44,6 +44,14 @@ python3 -m pytest src/robot_bringup/test/test_bringup.py
 
 `robot_interfaces` 必须先于 `robot_navigation` 和 `robot_tasks` 构建（后两者从 action 生成头文件）。CI（`.github/workflows/`）会在 Humble 上构建并测试整个工作空间。
 
+MuJoCo 展示需要 Python 绑定（单元测试不依赖它，CI 不装也能过）：
+
+```bash
+python3 -m pip install --user mujoco glfw
+# 没有 pip 时（如 Ubuntu 26.04 / Python 3.14）：
+uv pip install --python /usr/bin/python3 --target ~/.local/lib/python3.14/site-packages --no-deps mujoco mujoco-core glfw
+```
+
 ## 架构
 
 ### 包职责与数据流
@@ -54,7 +62,7 @@ robot_base_driver  速度安全层 + 仅开发用的运动学模拟器
 robot_navigation   里程计反馈点控制器（不做路径规划）
 robot_tasks        巡航 / 返航 / 多航点任务状态机
 robot_description  参数化 xacro、Gazebo 插件、室内世界
-robot_bringup      launch、YAML 参数、示例地图
+robot_bringup      launch、YAML 参数、示例地图、MuJoCo 展示
 ```
 
 轻量模式话题 / action 图：
@@ -63,6 +71,7 @@ robot_bringup      launch、YAML 参数、示例地图
 task_manager --action NavigateToPose--> point_controller --/cmd_vel--> base_driver
 base_driver --/odom + TF odom->base_footprint--> point_controller
 base_driver --/cmd_vel_safe（限幅 + 超时停车）
+mujoco_viewer <-- /odom /scan /task_markers  （仅可视化，不发布 TF / cmd_vel）
 ```
 
 真实底盘路径（`real_robot.launch.py`）**不**启动 `base_driver_node`：
@@ -75,22 +84,23 @@ base_driver --/cmd_vel_safe（限幅 + 超时停车）
 
 ### 四种 launch 模式 —— 不要混用
 
-| Launch | 运动来源 | 导航 | `map -> odom` |
-| --- | --- | --- | --- |
-| `simulation.launch.py` | `base_driver_node`（运动学积分） | `point_controller_node` + `task_manager_node` | 静态 TF |
-| `navigation.launch.py` | `base_driver_node` | Nav2（AMCL、NavFn、RPP） | AMCL |
-| `gazebo.launch.py` | Gazebo `gz-sim-diff-drive-system` | Nav2 | AMCL |
-| `real_robot.launch.py` | `ros2_control` + `velocity_safety_node` | 无（需要时另启 Nav2） | `diff_drive_controller` |
+| Launch | 运动来源 | 导航 | `map -> odom` | 3D 展示 |
+| --- | --- | --- | --- | --- |
+| `simulation.launch.py` | `base_driver_node`（运动学积分） | `point_controller_node` + `task_manager_node` | 静态 TF | MuJoCo（`mujoco:=false` 关闭） |
+| `navigation.launch.py` | `base_driver_node` | Nav2（AMCL、NavFn、RPP） | AMCL | MuJoCo（`mujoco:=false` 关闭） |
+| `gazebo.launch.py` | Gazebo `gz-sim-diff-drive-system` | Nav2 | AMCL | Gazebo GUI + RViz（`rviz:=false` 关闭 RViz） |
+| `real_robot.launch.py` | `ros2_control` + `velocity_safety_node` | 无（需要时另启 Nav2） | `diff_drive_controller` | MuJoCo（`mujoco:=false` 关闭） |
 
-四个 launch 都支持 `rviz:=true/false`（默认 `true`），加载 `config/rviz/default.rviz`，固定坐标系 `odom`。`task_manager` 在 `/task_markers` 发布 `MarkerArray`（航点球、连线、序号、当前目标高亮），颜色随任务状态变化。`indoor_scene.py` 在 `/environment_markers` 发布公寓场景（地板、墙、家具），并可用 `--write-sdf` / `--write-map` 重新生成 `indoor_world.sdf` 和 `demo_map.pgm`——改场景只改 `indoor_scene.py` 里的几何，三种表示不要手改漂移。默认巡逻点 `(1,0) (1,1) (0,0)` 在客厅空地上，不要把家具或墙放进这个区域。
+`simulation` / `navigation` / `real_robot` 默认启动 `mujoco_viewer.py`（参数 `mujoco:=true`），不再启动 RViz。`gazebo.launch.py` 仍用 `rviz:=true/false` 控制 RViz。`task_manager` 在 `/task_markers` 发布 `MarkerArray`（航点球、连线、序号、当前目标高亮），颜色随任务状态变化。`indoor_scene.py` 在 `/environment_markers` 发布公寓场景（地板、墙、家具），并可用 `--write-sdf` / `--write-mjcf` / `--write-map` 重新生成 `indoor_world.sdf`、`indoor_world.xml` 和 `demo_map.pgm`——改场景只改 `indoor_scene.py` 里的几何，四种表示不要手改漂移。默认巡逻点 `(1,0) (1,1) (0,0)` 在客厅空地上，不要把家具或墙放进这个区域。
 
-轻量模式手动控制：`simulation.launch.py` 额外启动 `goal_relay.py`，把 RViz 2D Goal Pose（`/goal_pose`）转发给 `/navigate_to_pose`，**不要**加到 Nav2 模式（会和 BT Navigator 抢 `/goal_pose`）。键盘遥控用 `ros2 run robot_bringup wasd_teleop`（标准 WASD/方向键：W 前 S 后 A 左 D 右，Shift 冲刺、空格急停，按住生效松开即停），需要在真实终端运行。点控制器空闲时不再刷零速 `/cmd_vel`，否则会和遥控打架。
+轻量模式手动控制：`simulation.launch.py` 额外启动 `goal_relay.py`，把 `/goal_pose` 转发给 `/navigate_to_pose`（原来对接 RViz 2D Goal Pose；没有 RViz 时可 `ros2 topic pub /goal_pose`），**不要**加到 Nav2 模式（会和 BT Navigator 抢 `/goal_pose`）。键盘遥控用 `ros2 run robot_bringup wasd_teleop`（标准 WASD/方向键：W 前 S 后 A 左 D 右，Shift 冲刺、空格急停，按住生效松开即停），需要在真实终端运行。点控制器空闲时不再刷零速 `/cmd_vel`，否则会和遥控打架。
 
 必须避免的冲突（README 已写明，很容易重新引入）：
 
 - 不要把 `simulation.launch.py` 和 Nav2 一起启动：静态 `map -> odom` 会与 AMCL 冲突。
 - 不要在 Gazebo 或真实底盘模式启动 `base_driver_node`：会产生重复 `/odom` 和多余的 `/cmd_vel` 消费者。
 - `navigation.launch.py` 仍使用运动学 `base_driver_node`，不会伪造 `/scan`。Nav2 需要真实雷达（或 Gazebo 激光）。
+- 不要在 MuJoCo 模式启动 `indoor_scene.py` 或 RViz：那是 Gazebo/RViz 路径的场景发布，MuJoCo 直接读 `indoor_world.xml`。
 
 `simulation.launch.py` 和 `navigation.launch.py` 在没有 `xacro` 时回退到预生成的 `robot.urdf`；`gazebo.launch.py` 和 `real_robot.launch.py` 依赖 xacro。
 
@@ -100,6 +110,7 @@ base_driver --/cmd_vel_safe（限幅 + 超时停车）
 - **`velocity_safety_node`**（`robot_base_driver`）：生产安全层。`/cmd_vel` -> `/cmd_vel_safe`，同样的限幅/超时；不发布里程计。
 - **`point_controller_node`**（`robot_navigation`）：action 服务端 `/navigate_to_pose`（`robot_interfaces/action/NavigateToPose`）。两阶段控制：DRIVING（航向 + 前进速度，`allow_reverse` 开启后可倒车）然后 ALIGNING（原地转Yaw）。包含里程计一阶滤波、跳变拒绝（`max_odom_jump`）、加减速限幅和指令指数平滑。拒绝 `goal_frame`（默认 `odom`）以外的目标。
 - **`task_manager_node`**（`robot_tasks`）：action 服务端 `/navigate_waypoints`，同时是 `/navigate_to_pose` 的客户端。`/task_command` 命令：`patrol`、`pause`、`resume`、`home`、`stop`（README 只提到 patrol/home/stop，代码里还有 pause/resume）。发布 `/task_status`。单点超时/重试/跳过，`/battery_state` 低电量自动返航，状态写入 `state_file` 供 `resume_on_start` 恢复。
+- **`mujoco_viewer`**（`robot_bringup`，Python）：纯可视化，不参与控制。加载 `indoor_world.xml` 并用 `mujoco.viewer.launch_passive` 渲染公寓和差速机器人；订阅 `/odom`（位姿 + 轮速积分）、`/scan`（雷达点）、`/task_markers`（航点/连线/当前目标）、`/task_status`、`/joint_states`（有则优先用真实轮角）。不发布 TF、不消费 `/cmd_vel`、不调用 `mj_step`。机器人尺寸参数默认与 `robot.xacro` 一致，改 xacro 轮距/轮径时要同步。依赖 `mujoco` 和 `glfw` Python 包。
 
 ### 参数
 

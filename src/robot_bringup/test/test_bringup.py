@@ -67,6 +67,45 @@ class BringupIntegrationTest(unittest.TestCase):
         yaml_map = yaml.safe_load((ROOT / "src/robot_bringup/maps/demo_map.yaml").read_text())
         self.assertAlmostEqual(yaml_map["resolution"], 0.05)
 
+    def test_indoor_scene_generates_mjcf(self):
+        scene = load_indoor_scene()
+        xml = (ROOT / "src/robot_description/worlds/indoor_world.xml").read_text()
+        self.assertIn('<mujoco model="indoor_apartment">', xml)
+        self.assertIn("wall_south", xml)
+        # Apartment MJCF is generated from the same boxes as the SDF.
+        for box in scene.scene_boxes():
+            self.assertIn(f'name="{box["name"]}"', xml)
+
+    def test_lightweight_launches_use_mujoco_not_rviz(self):
+        for name in (
+            "simulation.launch.py",
+            "navigation.launch.py",
+            "real_robot.launch.py",
+        ):
+            launch = (ROOT / "src/robot_bringup/launch" / name).read_text()
+            self.assertIn("mujoco_viewer.py", launch, name)
+            self.assertNotIn('executable="rviz2"', launch, name)
+            self.assertNotIn("indoor_scene.py", launch, name)
+        gazebo = (ROOT / "src/robot_bringup/launch/gazebo.launch.py").read_text()
+        self.assertIn('executable="rviz2"', gazebo)
+        self.assertIn("indoor_scene.py", gazebo)
+
+    def test_mujoco_robot_matches_xacro_defaults(self):
+        xacro = (ROOT / "src/robot_description/urdf/robot.xacro").read_text()
+        self.assertIn('name="wheel_radius" default="0.10"', xacro)
+        self.assertIn('name="wheel_width" default="0.05"', xacro)
+        self.assertIn('name="wheel_separation" default="0.45"', xacro)
+        self.assertIn('name="body_length" default="0.60"', xacro)
+        self.assertIn('name="body_width" default="0.40"', xacro)
+        self.assertIn('name="body_height" default="0.20"', xacro)
+        viewer = (ROOT / "src/robot_bringup/scripts/mujoco_viewer.py").read_text()
+        self.assertIn('self.declare_parameter("wheel_radius", 0.10)', viewer)
+        self.assertIn('self.declare_parameter("wheel_width", 0.05)', viewer)
+        self.assertIn('self.declare_parameter("wheel_separation", 0.45)', viewer)
+        self.assertIn('self.declare_parameter("body_length", 0.60)', viewer)
+        self.assertIn('self.declare_parameter("body_width", 0.40)', viewer)
+        self.assertIn('self.declare_parameter("body_height", 0.20)', viewer)
+
 
 if __name__ == "__main__":
     unittest.main()

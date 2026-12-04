@@ -1,12 +1,13 @@
 # ROS 2 室内自主移动机器人
 
-项目提供轻量点控制、Nav2 传感器导航、Gazebo Sim 物理仿真和 `ros2_control` 真实底盘四套运行模式。仿真模式使用差速驱动、碰撞/摩擦、轮关节、2D LiDAR、IMU 和 Gazebo 时钟。
+项目提供轻量点控制、Nav2 传感器导航、Gazebo Sim 物理仿真和 `ros2_control` 真实底盘四套运行模式。轻量点控制、Nav2 导航和真实底盘默认用 MuJoCo 窗口展示公寓场景与机器人；Gazebo 模式使用 Gazebo 自带 GUI。Gazebo 仿真使用差速驱动、碰撞/摩擦、轮关节、2D LiDAR、IMU 和 Gazebo 时钟。
 
 ## 功能
 
 - 底盘安全层：线速度/角速度限幅、命令超时停车、里程计和 `odom -> base_footprint` TF
 - 轻量点控制：`point_controller_node` 根据目标与里程计进行航向校正
 - 控制器细节：位置/朝向两阶段控制、加减速限幅、输出平滑、里程计跳变抑制和可选倒车
+- MuJoCo 展示：公寓场景 + 差速机器人 + 激光点 + 巡航航点，订阅 `/odom`、`/scan`、`/task_markers`，不参与控制
 - Nav2 导航：地图服务器、AMCL、NavFn、Regulated Pure Pursuit、双 costmap 和恢复行为
 - 任务状态机：支持多点巡航、返航、停止及状态发布
 - 机器人模型：底盘、左右轮和 LiDAR，可由 `robot_state_publisher` 发布完整 TF
@@ -20,9 +21,18 @@
 ```bash
 source /opt/ros/humble/setup.bash
 rosdep install --from-paths src --ignore-src -r -y
+python3 -m pip install --user mujoco glfw
 colcon build --symlink-install
 source install/setup.bash
 ```
+
+没有 pip 时（例如 Ubuntu 26.04 / Python 3.14）：
+
+```bash
+uv pip install --python /usr/bin/python3 --target ~/.local/lib/python3.14/site-packages --no-deps mujoco mujoco-core glfw
+```
+
+MuJoCo 只在启动 `simulation.launch.py`、`navigation.launch.py`、`real_robot.launch.py` 时需要；单元测试和 Gazebo 模式不依赖它。
 
 运行自动化测试：
 
@@ -37,13 +47,15 @@ colcon test-result --all --verbose
 
 ### 轻量点控制模式
 
-启动运动学底盘、点控制器和巡航任务管理器（默认保持静止），并打开 RViz：
+启动运动学底盘、点控制器、巡航任务管理器和 MuJoCo 展示窗口（默认保持静止）：
 
 ```bash
 ros2 launch robot_bringup simulation.launch.py
 ```
 
-不想启动 RViz 时加 `rviz:=false`。RViz 固定坐标系为 `odom`，显示机器人模型、TF、`/odom` 轨迹、`/scan`、`/map`、Nav2 代价地图与 `/plan`、`/task_markers` 航点（青色为巡逻、橙色为返航、黄色为暂停、红色球为当前目标），以及 `indoor_scene` 发布的公寓场景（地板、墙体、门洞、家具）。场景几何同时驱动 `indoor_world.sdf` 和 `demo_map.pgm`，三种表示保持一致。
+不想启动 MuJoCo 时加 `mujoco:=false`。MuJoCo 窗口显示公寓场景（地板、墙体、门洞、家具）、差速机器人、`/scan` 激光点，以及 `/task_markers` 航点（青色为巡逻、橙色为返航、黄色为暂停、红色球为当前目标）。左上角叠加任务状态和里程计位姿。鼠标拖拽旋转视角，滚轮缩放。
+
+场景几何同时驱动 `indoor_world.sdf`、`indoor_world.xml` 和 `demo_map.pgm`，三种表示保持一致，只改 `indoor_scene.py`。
 
 向点控制器发送一个 `odom` 坐标系目标：
 
@@ -72,6 +84,19 @@ ros2 topic echo /odom
 ros2 run tf2_ros tf2_echo map base_link
 ```
 
+键盘遥控（需在真实终端运行，W 前 S 后 A 左 D 右，Shift 冲刺、空格急停）：
+
+```bash
+ros2 run robot_bringup wasd_teleop
+```
+
+向点控制器转发单个目标（`goal_relay` 仍在运行）：
+
+```bash
+ros2 topic pub --once /goal_pose geometry_msgs/msg/PoseStamped \
+  "{header: {frame_id: odom}, pose: {position: {x: 1.0, y: 0.5}, orientation: {w: 1.0}}}"
+```
+
 任务管理器的正式接口是 `robot_interfaces/action/NavigateWaypoints`，每个航点包含完整 `PoseStamped`，并可配套停留秒数：
 
 ```bash
@@ -98,12 +123,23 @@ ros2 launch robot_bringup navigation.launch.py
 ros2 launch robot_bringup navigation.launch.py map:=/absolute/path/to/map.yaml
 ```
 
-启动后可通过 RViz 的 `2D Pose Estimate` 修正初始位姿，并用 `Nav2 Goal` 下发目标；也可以直接调用 Nav2 标准 Action：
+默认同样用 MuJoCo 展示公寓和机器人（`mujoco:=false` 关闭）。没有 RViz 的 `2D Pose Estimate` / `Nav2 Goal` 工具，初始位姿和目标用命令行下发：
 
 ```bash
+# 初始位姿（AMCL）
+ros2 topic pub --once /initialpose geometry_msgs/msg/PoseWithCovarianceStamped \
+  "{header: {frame_id: map}, pose: {pose: {position: {x: 0.0, y: 0.0}, orientation: {w: 1.0}}}}"
+
+# 导航目标
 ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose \
   "{pose: {header: {frame_id: map}, pose: {position: {x: 2.0, y: 1.0}, orientation: {w: 1.0}}}}" \
   --feedback
+```
+
+需要 costmap、`/plan` 等 Nav2 调试图层时，可另开一个终端手动启动 RViz（不会和 MuJoCo 冲突）：
+
+```bash
+rviz2 -d src/robot_bringup/config/rviz/default.rviz
 ```
 
 Nav2 模式由 AMCL 发布 `map -> odom`。不要同时启动 `simulation.launch.py`，否则轻量模式的静态 `map -> odom` 会与 AMCL 冲突。
@@ -116,7 +152,7 @@ Nav2 模式由 AMCL 发布 `map -> odom`。不要同时启动 `simulation.launch
 ros2 launch robot_bringup gazebo.launch.py
 ```
 
-该入口会加载 `robot.xacro` 和 `indoor_world.sdf`，并启动：
+该入口会加载 `robot.xacro` 和 `indoor_world.sdf`，使用 Gazebo 自带 GUI 展示场景，并启动（RViz 仍由 `rviz:=true` 控制）：
 
 - `gz-sim-diff-drive-system`：差速驱动和物理里程计
 - 轮关节状态发布器及 `/tf`、`/odom` 桥接
@@ -150,6 +186,8 @@ ros2 launch robot_bringup real_robot.launch.py \
 
 不传 `hardware_plugin` 时使用 `mock_components/GenericSystem`，仅用于验证 controller manager、话题和控制器配置，不能提供真实编码器里程计。
 
+真实底盘模式默认同样启动 MuJoCo 展示（`mujoco:=false` 关闭），机器人位姿来自 `/odom`。
+
 `config/nav2_params.yaml` 包含：
 
 - 全局 costmap：静态地图层、激光障碍层和膨胀层
@@ -180,7 +218,7 @@ allow_reverse: false
 | --- | --- | --- | --- |
 | `/task_command` | `std_msgs/msg/String` | 输入 | `patrol`、`home` 或 `stop` |
 | `/task_status` | `std_msgs/msg/String` | 输出 | 当前任务状态 |
-| `/task_markers` | `visualization_msgs/msg/MarkerArray` | 输出 | RViz 航点、巡逻连线与当前目标 |
+| `/task_markers` | `visualization_msgs/msg/MarkerArray` | 输出 | MuJoCo/RViz 航点、巡逻连线与当前目标 |
 | `/navigate_waypoints` | `robot_interfaces/action/NavigateWaypoints` | 输入/输出 | 多航点任务、取消、结果和进度反馈 |
 | `/navigate_to_pose` | `robot_interfaces/action/NavigateToPose` 或 `nav2_msgs/action/NavigateToPose` | 输入/输出 | 取决于启动的导航模式 |
 | `/scan` | `sensor_msgs/msg/LaserScan` | Nav2 输入 | 定位和动态障碍物观测 |
@@ -197,7 +235,7 @@ allow_reverse: false
 - `robot_navigation`：独立的里程计反馈点控制器，不承担路径规划
 - `robot_tasks`：巡航/返航任务状态机，支持暂停/恢复、重试/跳过、持久化和低电量返航
 - `robot_description`：参数化 Xacro、传感器模型、Gazebo 插件和仿真世界
-- `robot_bringup`：轻量模式与 Nav2 模式 launch、参数和示例地图
+- `robot_bringup`：各模式 launch、参数、示例地图和 MuJoCo 展示
 - `docker`：ROS 2 Humble 构建环境
 
 `config/ros2_control.yaml` 定义差速控制器、闭环编码器里程计和 joint state broadcaster。Xacro 文件位于 `src/robot_description/urdf/`：`robot.xacro` 负责装配及 `ros2_control` 接口，`materials.xacro` 管理材质，`sensors.xacro` 管理 LiDAR/IMU，`gazebo.xacro` 管理物理插件。部署时还应根据实际外形、雷达量程和运动学约束调整 `nav2_params.yaml`。

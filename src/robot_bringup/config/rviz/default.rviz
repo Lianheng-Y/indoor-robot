@@ -26,7 +26,7 @@ Panels:
     Experimental: false
     Name: Time
     SyncMode: 0
-    SyncSource: LaserScan
+    SyncSource: ""
 Visualization Manager:
   Class: ""
   Displays:
@@ -75,21 +75,39 @@ Visualization Manager:
           Show Axes: false
           Show Trail: false
           Value: true
-        imu_link:
+        front_left_knuckle:
           Alpha: 1
           Show Axes: false
           Show Trail: false
-        left_wheel:
+        front_left_wheel:
           Alpha: 1
           Show Axes: false
           Show Trail: false
           Value: true
+        front_right_knuckle:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+        front_right_wheel:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        imu_link:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
         lidar_link:
           Alpha: 1
           Show Axes: false
           Show Trail: false
           Value: true
-        right_wheel:
+        rear_left_wheel:
+          Alpha: 1
+          Show Axes: false
+          Show Trail: false
+          Value: true
+        rear_right_wheel:
           Alpha: 1
           Show Axes: false
           Show Trail: false
@@ -113,9 +131,15 @@ Visualization Manager:
           Value: true
         base_link:
           Value: true
-        imu_link:
+        front_left_knuckle:
           Value: true
-        left_wheel:
+        front_left_wheel:
+          Value: true
+        front_right_knuckle:
+          Value: true
+        front_right_wheel:
+          Value: true
+        imu_link:
           Value: true
         lidar_link:
           Value: true
@@ -123,7 +147,9 @@ Visualization Manager:
           Value: true
         odom:
           Value: true
-        right_wheel:
+        rear_left_wheel:
+          Value: true
+        rear_right_wheel:
           Value: true
       Marker Scale: 0.4000000059604645
       Name: TF
@@ -132,18 +158,13 @@ Visualization Manager:
       Show Names: true
       Tree:
         map:
-          {}
-        odom:
-          base_footprint:
-            base_link:
-              imu_link:
-                {}
-              left_wheel:
-                {}
-              lidar_link:
-                {}
-              right_wheel:
-                {}
+          odom:
+            base_footprint:
+              base_link:
+                imu_link:
+                  {}
+                lidar_link:
+                  {}
       Update Interval: 0
       Value: true
     - Alpha: 0.699999988079071
@@ -389,7 +410,7 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 17.926565170288086
+      Distance: 22.487083435058594
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
@@ -404,10 +425,10 @@ Visualization Manager:
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 1.2747962474822998
+      Pitch: 0.8697969913482666
       Target Frame: <Fixed Frame>
       Value: Orbit (rviz)
-      Yaw: 3.678178310394287
+      Yaw: 4.303184509277344
     Saved: ~
 Window Geometry:
   Displays:
@@ -425,5 +446,5 @@ Window Geometry:
   Views:
     collapsed: false
   Width: 1280
-  X: 67
-  Y: 60
+  X: 14
+  Y: 57

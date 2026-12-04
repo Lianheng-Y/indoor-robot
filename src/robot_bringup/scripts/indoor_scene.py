@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Indoor apartment scene for RViz, plus SDF/PGM generators.
+"""Indoor apartment scene for RViz, plus SDF/MJCF/PGM generators.
 
 Runtime:
     ros2 run robot_bringup indoor_scene
 
 Generators (run from the repo root):
     python3 src/robot_bringup/scripts/indoor_scene.py --write-sdf
+    python3 src/robot_bringup/scripts/indoor_scene.py --write-mjcf
     python3 src/robot_bringup/scripts/indoor_scene.py --write-map
 """
 
@@ -309,6 +310,54 @@ def write_map(path: Path, res: float = 0.05) -> None:
     print(f"wrote {path} ({n}x{n})")
 
 
+def write_mjcf(path: Path) -> None:
+    geoms = []
+    for b in scene_boxes():
+        x, y, z = b["pos"]
+        rr, gg, bb = b["rgb"]
+        alpha = 0.45 if b["ns"] == "windows" else 1.0
+        if b["shape"] == "box":
+            sx, sy, sz = b["size"]
+            size = f"{sx / 2:.4f} {sy / 2:.4f} {sz / 2:.4f}"
+            kind = "box"
+        else:
+            r, h = b["size"]
+            size = f"{r:.4f} {h / 2:.4f}"
+            kind = "cylinder"
+        geoms.append(
+            f'    <geom name="{b["name"]}" type="{kind}" pos="{x:.4f} {y:.4f} {z:.4f}" '
+            f'size="{size}" rgba="{rr:.3f} {gg:.3f} {bb:.3f} {alpha:.2f}" '
+            f'contype="0" conaffinity="0"/>'
+        )
+    xml = f"""<?xml version="1.0" ?>
+<mujoco model="indoor_apartment">
+  <compiler angle="radian" autolimits="true"/>
+  <option gravity="0 0 0" timestep="0.01">
+    <flag contact="disable" gravity="disable"/>
+  </option>
+  <visual>
+    <headlight ambient="0.35 0.35 0.35" diffuse="0.6 0.6 0.6" specular="0.1 0.1 0.1"/>
+    <quality shadowsize="2048"/>
+  </visual>
+  <asset>
+    <texture name="skybox" type="skybox" builtin="gradient"
+             rgb1="0.55 0.70 0.90" rgb2="0.95 0.95 0.95" width="256" height="256"/>
+  </asset>
+  <worldbody>
+    <light name="sun" type="directional" pos="0 0 10" dir="-0.4 0.3 -1"
+           castshadow="true" diffuse="0.85 0.85 0.85"/>
+    <light name="living_light" type="point" pos="-2 -2 2.0" diffuse="0.7 0.7 0.65"/>
+    <light name="bedroom_light" type="point" pos="-2.5 3.4 2.0" diffuse="0.65 0.65 0.7"/>
+    <geom name="mujoco_ground" type="plane" size="30 30 0.1" pos="0 0 -0.082"
+          rgba="0.42 0.40 0.38 1" contype="0" conaffinity="0"/>
+{chr(10).join(geoms)}
+  </worldbody>
+</mujoco>
+"""
+    path.write_text(xml, encoding="utf-8")
+    print(f"wrote {path}")
+
+
 def publish() -> None:
     import rclpy
     from rclpy.node import Node
@@ -370,6 +419,9 @@ def main() -> None:
     root = Path(__file__).resolve().parents[3]
     if "--write-sdf" in sys.argv:
         write_sdf(root / "src/robot_description/worlds/indoor_world.sdf")
+        return
+    if "--write-mjcf" in sys.argv:
+        write_mjcf(root / "src/robot_description/worlds/indoor_world.xml")
         return
     if "--write-map" in sys.argv:
         write_map(root / "src/robot_bringup/maps/demo_map.pgm")

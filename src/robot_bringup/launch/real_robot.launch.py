@@ -44,9 +44,9 @@ def generate_launch_description():
             DeclareLaunchArgument("encoder_cpr", default_value="4096"),
             DeclareLaunchArgument("gear_ratio", default_value="1.0"),
             DeclareLaunchArgument(
-                "rviz",
+                "mujoco",
                 default_value="true",
-                description="Start RViz with the shared visualization config",
+                description="Start the MuJoCo apartment viewer",
             ),
             Node(
                 package="robot_state_publisher",
@@ -94,24 +94,16 @@ def generate_launch_description():
             ),
             Node(
                 package="robot_bringup",
-                executable="indoor_scene.py",
-                name="indoor_scene",
+                executable="mujoco_viewer.py",
+                name="mujoco_viewer",
                 parameters=[
-                    {"use_sim_time": ParameterValue(use_sim_time, value_type=bool)}
+                    {
+                        "use_sim_time": ParameterValue(use_sim_time, value_type=bool),
+                        "xml": str(description_share / "worlds" / "indoor_world.xml"),
+                    }
                 ],
                 output="screen",
-                condition=IfCondition(LaunchConfiguration("rviz")),
-            ),
-            Node(
-                package="rviz2",
-                executable="rviz2",
-                name="rviz2",
-                arguments=["-d", str(bringup_share / "config" / "rviz" / "default.rviz")],
-                parameters=[
-                    {"use_sim_time": ParameterValue(use_sim_time, value_type=bool)}
-                ],
-                output="screen",
-                condition=IfCondition(LaunchConfiguration("rviz")),
+                condition=IfCondition(LaunchConfiguration("mujoco")),
             ),
         ]
     )
