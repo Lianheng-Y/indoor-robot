@@ -33,12 +33,12 @@ class BringupIntegrationTest(unittest.TestCase):
             parents[child] = parent
         self.assertEqual(parents["base_link"], "base_footprint")
         self.assertEqual(parents["lidar_link"], "base_link")
-        launch = (ROOT / "src/robot_bringup/launch/simulation.launch.py").read_text()
+        launch = (ROOT / "src/robot_bringup/launch/robot.launch.py").read_text()
         self.assertEqual(launch.count('"--frame-id", "map"'), 1)
         self.assertIn('"--child-frame-id", "odom"', launch)
 
     def test_complete_patrol_launch_contains_task_nodes(self):
-        launch = (ROOT / "src/robot_bringup/launch/simulation.launch.py").read_text()
+        launch = (ROOT / "src/robot_bringup/launch/robot.launch.py").read_text()
         self.assertIn('executable="point_controller_node"', launch)
         self.assertIn('executable="task_manager_node"', launch)
 
@@ -76,19 +76,33 @@ class BringupIntegrationTest(unittest.TestCase):
         for box in scene.scene_boxes():
             self.assertIn(f'name="{box["name"]}"', xml)
 
-    def test_lightweight_launches_use_mujoco_not_rviz(self):
+    def test_old_launches_removed_and_unified_entry_exists(self):
         for name in (
             "simulation.launch.py",
             "navigation.launch.py",
+            "gazebo.launch.py",
             "real_robot.launch.py",
         ):
-            launch = (ROOT / "src/robot_bringup/launch" / name).read_text()
-            self.assertIn("mujoco_viewer.py", launch, name)
-            self.assertNotIn('executable="rviz2"', launch, name)
-            self.assertNotIn("indoor_scene.py", launch, name)
-        gazebo = (ROOT / "src/robot_bringup/launch/gazebo.launch.py").read_text()
-        self.assertIn('executable="rviz2"', gazebo)
-        self.assertIn("indoor_scene.py", gazebo)
+            self.assertFalse(
+                (ROOT / "src/robot_bringup/launch" / name).exists(),
+                f"{name} should be merged into robot.launch.py",
+            )
+        self.assertTrue((ROOT / "src/robot_bringup/launch/robot.launch.py").is_file())
+
+    def test_unified_launch_has_all_backends_and_mujoco(self):
+        launch = (ROOT / "src/robot_bringup/launch/robot.launch.py").read_text()
+        self.assertIn('default_value="full"', launch)
+        self.assertIn("mujoco_viewer.py", launch)
+        self.assertIn("nav2_pose_bridge.py", launch)
+        self.assertIn("gz_sim.launch.py", launch)
+        self.assertIn("base_driver_node", launch)
+        self.assertIn("point_controller_node", launch)
+        self.assertIn("velocity_safety_node", launch)
+        self.assertIn("task_manager_node", launch)
+        self.assertIn("wasd_teleop", launch)
+        # RViz is opt-in; MuJoCo is the default 3D window.
+        self.assertIn("mujoco_viewer.py", launch)
+        self.assertIn("navigate_to_pose_robot", launch)
 
     def test_mujoco_robot_matches_xacro_defaults(self):
         xacro = (ROOT / "src/robot_description/urdf/robot.xacro").read_text()
