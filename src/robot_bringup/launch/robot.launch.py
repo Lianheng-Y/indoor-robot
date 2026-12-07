@@ -150,9 +150,6 @@ def generate_launch_description():
             DeclareLaunchArgument("encoder_cpr", default_value="4096"),
             DeclareLaunchArgument("gear_ratio", default_value="1.0"),
             LogInfo(msg=["robot.launch mode: ", mode]),
-            LogInfo(
-                msg="WASD teleop (real terminal): ros2 run robot_bringup wasd_teleop"
-            ),
             # --- Gazebo physics (full) ---
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(
@@ -161,9 +158,9 @@ def generate_launch_description():
                 launch_arguments={
                     "gz_args": PythonExpression(
                         [
-                            "('-r -s -v 3 ' if '",
+                            "('-r -s -v 0 ' if '",
                             LaunchConfiguration("gz_gui"),
-                            "' == 'false' else '-r -v 3 ') + '",
+                            "' == 'false' else '-r -v 0 ') + '",
                             LaunchConfiguration("world"),
                             "'",
                         ]
@@ -176,7 +173,7 @@ def generate_launch_description():
                 executable="create",
                 name="spawn_robot",
                 arguments=["-topic", "robot_description", "-name", "indoor_robot"],
-                output="screen",
+                output="log",
                 condition=_mode_in("full"),
             ),
             Node(
@@ -193,7 +190,7 @@ def generate_launch_description():
                     "/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model",
                 ],
                 parameters=[sim_time_param],
-                output="screen",
+                output="log",
                 condition=_mode_in("full"),
             ),
             # --- robot description ---
@@ -202,7 +199,7 @@ def generate_launch_description():
                 executable="robot_state_publisher",
                 name="robot_state_publisher",
                 parameters=[{"robot_description": robot_description, **sim_time_param}],
-                output="screen",
+                output="log",
             ),
             # --- static map -> odom when Nav2/AMCL is not publishing it ---
             Node(
@@ -214,7 +211,7 @@ def generate_launch_description():
                     "--frame-id", "map", "--child-frame-id", "odom",
                 ],
                 parameters=[sim_time_param],
-                output="screen",
+                output="log",
                 condition=_mode_in("light"),
             ),
             # --- kinematic simulator (light / nav) ---
@@ -223,7 +220,7 @@ def generate_launch_description():
                 executable="base_driver_node",
                 name="base_driver",
                 parameters=[parameters, sim_time_param],
-                output="screen",
+                output="log",
                 condition=_mode_in("light", "nav"),
             ),
             # --- point controller (light only; Nav2 owns /cmd_vel elsewhere) ---
@@ -232,7 +229,7 @@ def generate_launch_description():
                 executable="point_controller_node",
                 name="point_controller",
                 parameters=[parameters, sim_time_param],
-                output="screen",
+                output="log",
                 condition=_mode_in("light"),
             ),
             # --- tasks ---
@@ -241,7 +238,7 @@ def generate_launch_description():
                 executable="task_manager_node",
                 name="task_manager",
                 parameters=task_params,
-                output="screen",
+                output="log",
                 condition=_mode_in("light"),
             ),
             Node(
@@ -250,7 +247,7 @@ def generate_launch_description():
                 name="task_manager",
                 parameters=task_params,
                 remappings=[("navigate_to_pose", "navigate_to_pose_robot")],
-                output="screen",
+                output="log",
                 condition=_nav2_on(),
             ),
             # --- Nav2 ---
@@ -263,6 +260,9 @@ def generate_launch_description():
                     "use_sim_time": use_sim_time,
                     "params_file": LaunchConfiguration("params_file"),
                     "autostart": LaunchConfiguration("autostart"),
+                    "log_level": "warn",
+                    "use_keepout_zones": "False",
+                    "use_speed_zones": "False",
                     "use_composition": "False",
                 }.items(),
                 condition=_nav2_on(),
@@ -272,7 +272,7 @@ def generate_launch_description():
                 executable="nav2_pose_bridge.py",
                 name="nav2_pose_bridge",
                 parameters=[sim_time_param],
-                output="screen",
+                output="log",
                 condition=_nav2_on(),
             ),
             # --- goal relay (light: point controller; Nav2 modes: bridge) ---
@@ -281,7 +281,7 @@ def generate_launch_description():
                 executable="goal_relay.py",
                 name="goal_relay",
                 parameters=[sim_time_param],
-                output="screen",
+                output="log",
                 condition=_mode_in("light"),
             ),
             Node(
@@ -290,7 +290,7 @@ def generate_launch_description():
                 name="goal_relay",
                 parameters=[sim_time_param],
                 remappings=[("navigate_to_pose", "navigate_to_pose_robot")],
-                output="screen",
+                output="log",
                 condition=_nav2_on(),
             ),
             # --- real robot ros2_control ---
@@ -299,7 +299,7 @@ def generate_launch_description():
                 executable="velocity_safety_node",
                 name="velocity_safety",
                 parameters=[parameters, sim_time_param],
-                output="screen",
+                output="log",
                 condition=_mode_in("real"),
             ),
             Node(
@@ -315,21 +315,21 @@ def generate_launch_description():
                     ("/diff_drive_controller/cmd_vel_unstamped", "/cmd_vel_safe"),
                     ("/diff_drive_controller/odom", "/odom"),
                 ],
-                output="screen",
+                output="log",
                 condition=_mode_in("real"),
             ),
             Node(
                 package="controller_manager",
                 executable="spawner",
                 arguments=["joint_state_broadcaster", "--controller-manager", "/controller_manager"],
-                output="screen",
+                output="log",
                 condition=_mode_in("real"),
             ),
             Node(
                 package="controller_manager",
                 executable="spawner",
                 arguments=["diff_drive_controller", "--controller-manager", "/controller_manager"],
-                output="screen",
+                output="log",
                 condition=_mode_in("real"),
             ),
             # --- visualization ---
@@ -338,7 +338,7 @@ def generate_launch_description():
                 executable="mujoco_viewer.py",
                 name="mujoco_viewer",
                 parameters=mujoco_params,
-                output="screen",
+                output="log",
                 condition=IfCondition(LaunchConfiguration("mujoco")),
             ),
             Node(
@@ -346,7 +346,7 @@ def generate_launch_description():
                 executable="indoor_scene.py",
                 name="indoor_scene",
                 parameters=[sim_time_param],
-                output="screen",
+                output="log",
                 condition=IfCondition(LaunchConfiguration("rviz")),
             ),
             Node(
@@ -355,7 +355,7 @@ def generate_launch_description():
                 name="rviz2",
                 arguments=["-d", str(bringup_share / "config" / "rviz" / "default.rviz")],
                 parameters=[sim_time_param],
-                output="screen",
+                output="log",
                 condition=IfCondition(LaunchConfiguration("rviz")),
             ),
             ExecuteProcess(

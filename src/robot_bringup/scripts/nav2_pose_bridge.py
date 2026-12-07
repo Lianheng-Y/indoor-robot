@@ -95,7 +95,7 @@ class Nav2PoseBridge(Node):
 
     async def _execute(self, goal_handle: ServerGoalHandle) -> RobotNav.Result:
         result = RobotNav.Result()
-        if not self._client.wait_for_action_server(timeout_sec=3.0):
+        if not self._client.wait_for_server(timeout_sec=3.0):
             goal_handle.abort()
             result.success = False
             result.message = "nav2 navigate_to_pose server unavailable"

@@ -27,7 +27,7 @@ except ModuleNotFoundError as exc:
     ) from exc
 
 import rclpy
-from rclpy.executors import SingleThreadedExecutor
+from rclpy.executors import ExternalShutdownException, SingleThreadedExecutor
 from rclpy.node import Node
 from rclpy.qos import QoSProfile
 from nav_msgs.msg import Odometry
@@ -553,7 +553,14 @@ def main() -> None:
     node = MujocoViewer()
     executor = SingleThreadedExecutor()
     executor.add_node(node)
-    spin = threading.Thread(target=executor.spin, daemon=True)
+
+    def _spin() -> None:
+        try:
+            executor.spin()
+        except ExternalShutdownException:
+            pass
+
+    spin = threading.Thread(target=_spin, daemon=True)
     spin.start()
 
     def _close(signum, frame):

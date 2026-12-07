@@ -23,6 +23,20 @@ class BringupIntegrationTest(unittest.TestCase):
         self.assertEqual(len(task["waypoint_x"]), 3)
         self.assertEqual(len(task["waypoint_y"]), 3)
 
+    def test_nav2_velocity_topics_use_twist(self):
+        config = yaml.safe_load(
+            (ROOT / "src/robot_bringup/config/nav2_params.yaml").read_text()
+        )
+        for node in (
+            "controller_server",
+            "behavior_server",
+            "velocity_smoother",
+            "collision_monitor",
+            "docking_server",
+            "following_server",
+        ):
+            self.assertFalse(config[node]["ros__parameters"]["enable_stamped_cmd_vel"])
+
     def test_tf_tree_has_one_parent_per_child(self):
         root = ET.parse(ROOT / "src/robot_description/urdf/robot.urdf").getroot()
         parents = {}
@@ -103,6 +117,16 @@ class BringupIntegrationTest(unittest.TestCase):
         # RViz is opt-in; MuJoCo is the default 3D window.
         self.assertIn("mujoco_viewer.py", launch)
         self.assertIn("navigate_to_pose_robot", launch)
+
+    def test_nav2_launch_disables_unconfigured_costmap_filters(self):
+        launch = (ROOT / "src/robot_bringup/launch/robot.launch.py").read_text()
+        self.assertIn('"use_keepout_zones": "False"', launch)
+        self.assertIn('"use_speed_zones": "False"', launch)
+
+    def test_nav2_pose_bridge_uses_rclpy_action_client_api(self):
+        bridge = (ROOT / "src/robot_bringup/scripts/nav2_pose_bridge.py").read_text()
+        self.assertIn("self._client.wait_for_server(timeout_sec=3.0)", bridge)
+        self.assertNotIn("wait_for_action_server", bridge)
 
     def test_mujoco_robot_matches_xacro_defaults(self):
         xacro = (ROOT / "src/robot_description/urdf/robot.xacro").read_text()
