@@ -1,96 +1,49 @@
-# ROS 2 室内自主移动机器人
+# ROS 2 室内移动机器人
 
-这是一个基于 ROS 2 的差速室内移动机器人工作空间。唯一入口是 `robot.launch.py`，默认拉起最全的组合（Gazebo 物理 + Nav2 + 任务 + MuJoCo），也可用 `mode` 切换：
+差速室内移动机器人工作空间，包含 Gazebo 仿真、Nav2 导航、航点任务、MuJoCo 可视化和真实底盘接口。统一启动入口为 `robot_bringup/robot.launch.py`。
 
-- **full（默认）**：Gazebo 物理、Nav2、任务、MuJoCo 展示。
-- **light**：运动学底盘、点到点控制、多点巡航、MuJoCo。
-- **nav**：运动学底盘 + Nav2 + MuJoCo（无 `/scan`，Nav2 需要真实雷达）。
-- **real**：`ros2_control` 对接串口或 CAN 硬件 + MuJoCo。
+## 快速开始
 
-## 环境与构建
-
-推荐环境为 Ubuntu 22.04、ROS 2 Humble。
+推荐环境为 Ubuntu 22.04 和 ROS 2 Humble。先安装依赖并构建工作空间：
 
 ```bash
 source /opt/ros/humble/setup.bash
 rosdep install --from-paths src --ignore-src -r -y
-python3 -m pip install --user mujoco glfw  # MuJoCo 展示需要
+python3 -m pip install --user mujoco glfw
 colcon build --symlink-install
 source install/setup.bash
 ```
 
-没有 MuJoCo 依赖时，可以关闭展示窗口：`mujoco:=false`。Gazebo 模式需要另外安装 `ros_gz_sim` 和 `ros_gz_bridge`。
-
-运行测试：
-
-```bash
-colcon test --event-handlers console_direct+
-colcon test-result --all --verbose
-```
-
-## 运行
-
-### full（默认）：Gazebo + Nav2 + 任务 + MuJoCo
+启动默认仿真：
 
 ```bash
 ros2 launch robot_bringup robot.launch.py
 ```
 
-Gazebo 默认无 GUI（`gz_gui:=true` 打开），MuJoCo 是 3D 窗口。自动开始三点巡航：
+默认启动 Gazebo 物理仿真、Nav2、任务节点和 MuJoCo 窗口。Gazebo 默认无 GUI，MuJoCo 默认开启。默认不会自动巡航或启动键盘遥控。没有 MuJoCo 依赖时可添加 `mujoco:=false`。
 
-```bash
-ros2 launch robot_bringup robot.launch.py auto_start:=true
-```
+## 运行模式
 
-发送单点目标（经 `nav2_pose_bridge` 转给 Nav2）：
-
-```bash
-ros2 action send_goal /navigate_to_pose_robot robot_interfaces/action/NavigateToPose \
-  "{target_pose: {header: {frame_id: odom}, pose: {position: {x: 1.0, y: 0.5}, orientation: {w: 1.0}}}}"
-```
-
-或直接调 Nav2：
-
-```bash
-ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose \
-  "{pose: {header: {frame_id: map}, pose: {position: {x: 2.0, y: 1.0}, orientation: {w: 1.0}}}}"
-```
-
-任务与状态：
-
-```bash
-ros2 topic pub --once /task_command std_msgs/msg/String "{data: patrol}"
-ros2 topic echo /task_status
-ros2 topic echo /odom
-```
-
-任务命令包括 `patrol`、`pause`、`resume`、`home` 和 `stop`。
-
-### light：轻量点控制
+| 模式 | 底盘与导航 | 用途 |
+| --- | --- | --- |
+| `full`（默认） | Gazebo 物理仿真 + Nav2 | 完整仿真，使用 Gazebo 雷达 |
+| `light` | 运动学底盘 + 点到点控制 | 轻量控制测试，不启动 Nav2 |
+| `nav` | 运动学底盘 + Nav2 | 需要外部提供 `/scan` |
+| `real` | `ros2_control` 真实底盘 | 对接串口或 CAN 硬件 |
 
 ```bash
 ros2 launch robot_bringup robot.launch.py mode:=light
-```
-
-发送单点目标：
-
-```bash
-ros2 action send_goal /navigate_to_pose robot_interfaces/action/NavigateToPose \
-  "{target_pose: {header: {frame_id: odom}, pose: {position: {x: 1.0, y: 0.5}, orientation: {w: 1.0}}}}"
-```
-
-### nav：运动学 + Nav2
-
-Nav2 需要 `/scan` 雷达数据。运动学底盘只发布 `/odom`，不会生成障碍物扫描。
-
-```bash
 ros2 launch robot_bringup robot.launch.py mode:=nav
+ros2 launch robot_bringup robot.launch.py mode:=real
+```
+
+Nav2 默认使用示例地图 `src/robot_bringup/maps/demo_map.yaml`。切换地图：
+
+```bash
 ros2 launch robot_bringup robot.launch.py mode:=nav map:=/absolute/path/to/map.yaml
 ```
 
-### real：真实底盘
-
-真实硬件插件必须实现 `hardware_interface::SystemInterface`。
+真实底盘需要提供实现 `hardware_interface::SystemInterface` 的插件。下面的插件名是占位示例：
 
 ```bash
 ros2 launch robot_bringup robot.launch.py mode:=real \
@@ -99,43 +52,121 @@ ros2 launch robot_bringup robot.launch.py mode:=real \
   encoder_cpr:=4096 gear_ratio:=30.0
 ```
 
-不传 `hardware_plugin` 时使用 `mock_components/GenericSystem`，只能用于验证控制器配置，不能驱动真实电机。`nav:=true` 在真实底盘上加 Nav2。
+未指定 `hardware_plugin` 时使用 `mock_components/GenericSystem`，仅用于验证控制器配置，不能驱动电机。使用真实底盘时，可通过 `nav:=true` 同时启动 Nav2。
 
-### 展示与遥控
+## 导航与任务
 
-- MuJoCo 默认开启（`mujoco:=false` 关闭）。
-- RViz 默认关闭，调试 costmap 时 `rviz:=true` 或另开 `rviz2 -d src/robot_bringup/config/rviz/default.rviz`。
-- WASD 遥控需在真实终端运行：`ros2 run robot_bringup wasd_teleop`（W 前 S 后 A 左 D 右，Shift 冲刺、空格急停）。`teleop:=true` 会用 xterm 拉起。
+在 `full`、`nav` 或 `real nav:=true` 模式下，通过项目 action 发送单点目标。目标坐标使用 `odom` 坐标系：
+
+```bash
+ros2 action send_goal /navigate_to_pose_robot robot_interfaces/action/NavigateToPose \
+  "{target_pose: {header: {frame_id: odom}, pose: {position: {x: 1.0, y: 0.5}, orientation: {w: 1.0}}}}"
+```
+
+也可以直接调用 Nav2 action，目标坐标使用 `map` 坐标系：
+
+```bash
+ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose \
+  "{pose: {header: {frame_id: map}, pose: {position: {x: 2.0, y: 1.0}, orientation: {w: 1.0}}}}"
+```
+
+`light` 模式由项目点控制器提供 `/navigate_to_pose`：
+
+```bash
+ros2 action send_goal /navigate_to_pose robot_interfaces/action/NavigateToPose \
+  "{target_pose: {header: {frame_id: odom}, pose: {position: {x: 1.0, y: 0.5}, orientation: {w: 1.0}}}}"
+```
+
+任务管理器支持巡航、暂停、继续、返航和停止：
+
+```bash
+ros2 topic pub --once /task_command std_msgs/msg/String "{data: patrol}"
+ros2 topic pub --once /task_command std_msgs/msg/String "{data: pause}"
+ros2 topic pub --once /task_command std_msgs/msg/String "{data: resume}"
+ros2 topic pub --once /task_command std_msgs/msg/String "{data: home}"
+ros2 topic pub --once /task_command std_msgs/msg/String "{data: stop}"
+ros2 topic echo /task_status
+```
+
+启动时自动开始三点巡航：
+
+```bash
+ros2 launch robot_bringup robot.launch.py auto_start:=true
+```
+
+## 可视化与遥控
+
+- MuJoCo 默认开启，关闭时传入 `mujoco:=false`。
+- Gazebo 默认无 GUI，传入 `gz_gui:=true` 可打开 Gazebo 窗口。
+- RViz 默认关闭，传入 `rviz:=true` 启动；也可单独运行 `rviz2 -d src/robot_bringup/config/rviz/default.rviz`。
+- 键盘遥控可运行 `ros2 run robot_bringup wasd_teleop`。使用 WASD 或方向键移动，Shift 加速，空格急停。传入 `teleop:=true` 会通过 xterm 启动遥控节点。
 
 ## 常用接口
 
-| 接口 | 类型 | 说明 |
+| 名称 | 类型 | 说明 |
 | --- | --- | --- |
-| `/task_command` | `std_msgs/msg/String` | `patrol`、`pause`、`resume`、`home`、`stop` |
+| `/navigate_to_pose_robot` | `robot_interfaces/action/NavigateToPose` | 项目 action，由 `nav2_pose_bridge` 转发给 Nav2 |
+| `/navigate_to_pose` | Nav2 或项目 action | `full`/`nav` 下为 Nav2 action；`light` 下为项目点控制 action |
+| `/navigate_waypoints` | `robot_interfaces/action/NavigateWaypoints` | 多航点导航任务 |
+| `/task_command` | `std_msgs/msg/String` | 任务命令 |
 | `/task_status` | `std_msgs/msg/String` | 当前任务状态 |
-| `/navigate_to_pose` | Action | Nav2：`nav2_msgs/action/NavigateToPose`；light 模式：`robot_interfaces/action/NavigateToPose` |
-| `/navigate_to_pose_robot` | Action | full/nav 模式下 task_manager/goal_relay 的项目 action，由 `nav2_pose_bridge` 转发到 Nav2 |
-| `/navigate_waypoints` | Action | 多点巡航任务 |
-| `/cmd_vel` | `geometry_msgs/msg/Twist` | 速度命令输入 |
-| `/cmd_vel_safe` | `geometry_msgs/msg/Twist` | 限速和超时处理后的命令 |
-| `/odom` | `nav_msgs/msg/Odometry` | 机器人里程计 |
-| `/scan` | `sensor_msgs/msg/LaserScan` | Nav2 雷达输入 |
+| `/cmd_vel` | `geometry_msgs/msg/Twist` | 底盘速度命令 |
+| `/cmd_vel_safe` | `geometry_msgs/msg/Twist` | 安全限幅后的速度命令 |
+| `/odom` | `nav_msgs/msg/Odometry` | 里程计 |
+| `/scan` | `sensor_msgs/msg/LaserScan` | Nav2 障碍物扫描输入 |
 
-## 包结构
+查看 action 名称和类型：
 
-| 包 | 职责 |
-| --- | --- |
-| `robot_interfaces` | Action 定义 |
-| `robot_base_driver` | 速度安全层和开发用运动学底盘 |
-| `robot_navigation` | 里程计反馈点控制器 |
-| `robot_tasks` | 巡航、返航和多航点任务状态机 |
-| `robot_description` | Xacro、传感器模型和 Gazebo 世界 |
-| `robot_bringup` | 统一 launch、参数、地图、MuJoCo 展示和 Nav2 action 桥 |
+```bash
+ros2 action list -t
+```
 
-## 配置与注意事项
+查看速度命令和里程计：
 
-- 机器人和任务参数位于 `src/robot_bringup/config/robot.yaml`。
-- Nav2 参数位于 `src/robot_bringup/config/nav2_params.yaml`，控制器参数位于 `ros2_control.yaml`。
-- 不要在 full 模式启动 `base_driver_node` 或 `point_controller_node`：会和 Gazebo/Nav2 产生重复的 `/odom` 和 `/cmd_vel`。
-- 不要在 light 模式加 Nav2：静态 `map -> odom` 会与 AMCL 冲突。
-- 修改巡航点时，`waypoint_x` 和 `waypoint_y` 的长度必须相同且不能为空。
+```bash
+ros2 topic echo /cmd_vel
+ros2 topic echo /odom --once
+ros2 topic hz /odom
+```
+
+`/odom` 会持续发布，因此不带 `--once` 的 `ros2 topic echo /odom` 会不断输出。
+
+## 配置与开发
+
+- `src/robot_bringup/config/robot.yaml`：底盘、点控制器和任务参数。
+- `src/robot_bringup/config/nav2_params.yaml`：Nav2、代价地图和速度链参数。
+- `src/robot_bringup/config/ros2_control.yaml`：控制器管理器和差速控制器参数。
+- `src/robot_description/urdf/`：机器人 Xacro、传感器和 Gazebo 插件。
+- `src/robot_description/worlds/`：Gazebo 与 MuJoCo 场景。
+
+修改巡航点时，`waypoint_x` 和 `waypoint_y` 必须非空且长度相同。修改机器人轮径或轮距时，同步检查 MuJoCo 和 `ros2_control` 的参数。
+
+构建和运行测试：
+
+```bash
+colcon build --symlink-install
+colcon test --event-handlers console_direct+
+colcon test-result --all --verbose
+```
+
+## 故障排查
+
+查找最近一次启动的 ROS 日志：
+
+```bash
+RUN_LOG_DIR=$(readlink -f ~/.ros/log/latest)
+rg -n -i "error|exception|failed|aborted|warn" "$RUN_LOG_DIR"
+```
+
+如果 action 返回 `ABORTED`，检查 `nav2_pose_bridge`、`planner_server`、`controller_server`、`bt_navigator` 和 costmap 日志。发送目标前，确认当前模式对应的 action server 已启动：
+
+```bash
+ros2 action list -t
+```
+
+ROS 2 当前终端需要 source 工作空间环境：
+
+```bash
+source /opt/ros/humble/setup.bash
+source install/setup.bash
+```
