@@ -4,23 +4,25 @@
 
 ## 快速开始
 
-推荐环境为 Ubuntu 22.04 和 ROS 2 Humble。先安装依赖并构建工作空间：
+推荐环境为 Ubuntu 22.04 和 ROS 2 Humble。运行启动脚本会自动加载 ROS 环境、安装依赖、构建工作空间并启动默认 `full` 仿真：
 
 ```bash
-source /opt/ros/humble/setup.bash
-rosdep install --from-paths src --ignore-src -r -y
-python3 -m pip install --user mujoco glfw
-colcon build --symlink-install
-source install/setup.bash
+./build.sh
 ```
 
-启动默认仿真：
+交互选择运行模式：
 
 ```bash
-ros2 launch robot_bringup robot.launch.py
+./build.sh -v
 ```
 
-默认启动 Gazebo 物理仿真、Nav2、任务节点和 MuJoCo 窗口。Gazebo 默认无 GUI，MuJoCo 默认开启。默认不会自动巡航或启动键盘遥控。没有 MuJoCo 依赖时可添加 `mujoco:=false`。
+脚本会提示输入 `full`、`light`、`nav` 或 `real`。也可以直接指定模式：
+
+```bash
+./build.sh -m light
+```
+
+默认模式启动 Gazebo 物理仿真、Nav2、任务节点和 MuJoCo 窗口。Gazebo 默认无 GUI，MuJoCo 默认开启。默认不会自动巡航或启动键盘遥控。没有 MuJoCo 依赖时，可在脚本完成依赖安装和构建后直接运行 `ros2 launch robot_bringup robot.launch.py mujoco:=false`。
 
 ## 运行模式
 
