@@ -99,7 +99,14 @@ ros2 launch robot_bringup robot.launch.py auto_start:=true
 - MuJoCo 默认开启，关闭时传入 `mujoco:=false`。
 - Gazebo 默认无 GUI，传入 `gz_gui:=true` 可打开 Gazebo 窗口。
 - RViz 默认关闭，传入 `rviz:=true` 启动；也可单独运行 `rviz2 -d src/robot_bringup/config/rviz/default.rviz`。
-- 键盘遥控可运行 `ros2 run robot_bringup wasd_teleop`。使用 WASD 或方向键移动，Shift 加速，空格急停。传入 `teleop:=true` 会通过 xterm 启动遥控节点。
+- 键盘遥控推荐使用 `light` 模式。先在一个终端启动底盘，再在另一个终端运行遥控节点：
+
+  ```bash
+  ros2 launch robot_bringup robot.launch.py mode:=light
+  ros2 run robot_bringup wasd_teleop
+  ```
+
+  键盘焦点需要保持在运行 `wasd_teleop` 的终端。按住 WASD 或方向键移动，松开后约 0.5 秒自动停车，空格急停，Shift 加速。`full` 和 `nav` 模式包含 Nav2 速度链，可能有其他节点同时发布速度命令，不适合直接进行手动遥控。传入 `teleop:=true` 会通过 xterm 启动遥控节点。
 
 ## 常用接口
 
