@@ -151,7 +151,7 @@ def generate_launch_description():
                     "use_sim_time": use_sim_time,
                     "params_file": LaunchConfiguration("params_file"),
                     "autostart": LaunchConfiguration("autostart"),
-                    "log_level": "warn",
+                    "log_level": "error",
                     "use_keepout_zones": "False",
                     "use_speed_zones": "False",
                     "use_composition": "False",
