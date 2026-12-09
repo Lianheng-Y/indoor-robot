@@ -18,6 +18,17 @@ rosdep install --from-paths src --ignore-src -r -y
 
 其他模式用 `-m light | nav | real` 切换，详见[运行模式](#运行模式)。默认模式启动 Gazebo 物理仿真、Nav2、任务节点和 MuJoCo 窗口。Gazebo 默认无 GUI，MuJoCo 默认开启。默认不会自动巡航或启动键盘遥控。没有 MuJoCo 依赖时，可运行 `./build.sh mujoco:=false`。`-m` 之外的参数会透传给 launch。
 
+## 新终端加载环境
+
+`./build.sh` 只在启动它的那个终端里加载 ROS 和工作空间。另开终端执行 `ros2 action`、`ros2 topic`、`ros2 run` 等命令前，先加载：
+
+```bash
+source /opt/ros/lyrical/setup.bash
+source ~/文档/indoor-robot/install/setup.bash
+```
+
+第一行换成实际安装的发行版（例如 Humble）。否则 `ros2 action send_goal` 会报 `The passed action type is invalid`。不想每次手敲可以把这两行加进 `~/.bashrc`。
+
 ## 运行模式
 
 | 模式 | 底盘与导航 | 用途 |
