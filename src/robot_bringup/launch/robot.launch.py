@@ -158,7 +158,7 @@ def generate_launch_description():
                 launch_arguments={
                     "gz_args": PythonExpression(
                         [
-                            "('-r -s -v 0 ' if '",
+                            "('-r -s --headless-rendering -v 0 ' if '",
                             LaunchConfiguration("gz_gui"),
                             "' == 'false' else '-r -v 0 ') + '",
                             LaunchConfiguration("world"),

@@ -4,25 +4,19 @@
 
 ## 快速开始
 
-推荐环境为 Ubuntu 22.04 和 ROS 2 Humble。运行启动脚本会自动加载 ROS 环境、安装依赖、构建工作空间并启动默认 `full` 仿真：
+推荐环境为 Ubuntu 22.04 和 ROS 2 Humble。运行启动脚本会自动加载 ROS 环境、构建工作空间并启动默认 `full` 仿真：
 
 ```bash
 ./build.sh
 ```
 
-交互选择运行模式：
+脚本优先使用当前终端的 ROS 2 发行版；新终端会自动识别 `/opt/ros` 下唯一安装的发行版（例如 Lyrical）。若安装了多个发行版，请先 `source /opt/ros/<distro>/setup.bash` 再运行脚本。系统依赖用 rosdep 安装一次即可：
 
 ```bash
-./build.sh -v
+rosdep install --from-paths src --ignore-src -r -y
 ```
 
-脚本会提示输入 `full`、`light`、`nav` 或 `real`。也可以直接指定模式：
-
-```bash
-./build.sh -m light
-```
-
-默认模式启动 Gazebo 物理仿真、Nav2、任务节点和 MuJoCo 窗口。Gazebo 默认无 GUI，MuJoCo 默认开启。默认不会自动巡航或启动键盘遥控。没有 MuJoCo 依赖时，可在脚本完成依赖安装和构建后直接运行 `ros2 launch robot_bringup robot.launch.py mujoco:=false`。
+其他模式用 `-m light | nav | real` 切换，详见[运行模式](#运行模式)。默认模式启动 Gazebo 物理仿真、Nav2、任务节点和 MuJoCo 窗口。Gazebo 默认无 GUI，MuJoCo 默认开启。默认不会自动巡航或启动键盘遥控。没有 MuJoCo 依赖时，可运行 `./build.sh mujoco:=false`。`-m` 之外的参数会透传给 launch。
 
 ## 运行模式
 
@@ -34,21 +28,21 @@
 | `real` | `ros2_control` 真实底盘 | 对接串口或 CAN 硬件 |
 
 ```bash
-ros2 launch robot_bringup robot.launch.py mode:=light
-ros2 launch robot_bringup robot.launch.py mode:=nav
-ros2 launch robot_bringup robot.launch.py mode:=real
+./build.sh -m light
+./build.sh -m nav
+./build.sh -m real
 ```
 
 Nav2 默认使用示例地图 `src/robot_bringup/maps/demo_map.yaml`。切换地图：
 
 ```bash
-ros2 launch robot_bringup robot.launch.py mode:=nav map:=/absolute/path/to/map.yaml
+./build.sh -m nav map:=/absolute/path/to/map.yaml
 ```
 
 真实底盘需要提供实现 `hardware_interface::SystemInterface` 的插件。下面的插件名是占位示例：
 
 ```bash
-ros2 launch robot_bringup robot.launch.py mode:=real \
+./build.sh -m real \
   hardware_plugin:=your_hardware_package/SerialCanHardware \
   transport:=serial serial_port:=/dev/ttyUSB0 baud_rate:=115200 \
   encoder_cpr:=4096 gear_ratio:=30.0
@@ -104,7 +98,7 @@ ros2 launch robot_bringup robot.launch.py auto_start:=true
 - 键盘遥控推荐使用 `light` 模式。先在一个终端启动底盘，再在另一个终端运行遥控节点：
 
   ```bash
-  ros2 launch robot_bringup robot.launch.py mode:=light
+  ./build.sh -m light
   ros2 run robot_bringup wasd_teleop
   ```
 

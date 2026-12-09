@@ -2,31 +2,23 @@
 
 set -e
 
-workspace_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-mode="full"
-interactive=false
-
 usage() {
   cat <<'EOF'
-Usage: ./build.sh [-v] [-m MODE]
+Usage: ./build.sh [-m MODE] [launch args...]
 
-Options:
-  -v          Prompt for the run mode
-  -m MODE     Select full, light, nav, or real
-  -h          Show this help
+Modes: full (default), light, nav, real
+
+Examples:
+  ./build.sh
+  ./build.sh -m light
+  ./build.sh -m nav
+  ./build.sh -m full mujoco:=false
 EOF
 }
 
-valid_mode() {
-  case "$1" in
-    full|light|nav|real) return 0 ;;
-    *) return 1 ;;
-  esac
-}
-
-while getopts ":vm:h" option; do
+mode="full"
+while getopts ":m:h" option; do
   case "$option" in
-    v) interactive=true ;;
     m) mode="$OPTARG" ;;
     h)
       usage
@@ -46,32 +38,32 @@ while getopts ":vm:h" option; do
 done
 shift "$((OPTIND - 1))"
 
-if (( $# > 0 )); then
-  printf 'Unexpected argument: %s\n' "$1" >&2
-  usage >&2
-  exit 2
-fi
-
-if [[ "$interactive" == true ]]; then
-  printf 'Select run mode (full/light/nav/real) [full]: '
-  if ! IFS= read -r selected_mode; then
-    printf '\nNo mode was entered.\n' >&2
+case "$mode" in
+  full|light|nav|real) ;;
+  *)
+    printf 'Invalid mode: %s\n' "$mode" >&2
+    usage >&2
     exit 2
-  fi
-  if [[ -n "$selected_mode" ]]; then
-    mode="$selected_mode"
-  fi
-fi
+    ;;
+esac
 
-if ! valid_mode "$mode"; then
-  printf 'Invalid mode: %s. Choose full, light, nav, or real.\n' "$mode" >&2
-  exit 2
-fi
-
+workspace_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$workspace_dir"
-source /opt/ros/humble/setup.bash
-rosdep install --from-paths src --ignore-src -r -y
-python3 -m pip install --user mujoco glfw
+
+if [[ -n "${ROS_DISTRO:-}" ]]; then
+  source "/opt/ros/${ROS_DISTRO}/setup.bash"
+else
+  shopt -s nullglob
+  ros_setups=(/opt/ros/*/setup.bash)
+  shopt -u nullglob
+  if (( ${#ros_setups[@]} == 1 )); then
+    source "${ros_setups[0]}"
+  else
+    printf 'Source /opt/ros/<distro>/setup.bash first, then re-run this script.\n' >&2
+    exit 1
+  fi
+fi
+
 colcon build --symlink-install
 source install/setup.bash
-exec ros2 launch robot_bringup robot.launch.py "mode:=$mode"
+exec ros2 launch robot_bringup robot.launch.py "mode:=$mode" "$@"
