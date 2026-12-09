@@ -8,6 +8,7 @@ install(PROGRAMS
   scripts/wasd_teleop.py
   scripts/mujoco_viewer.py
   scripts/nav2_pose_bridge.py
+  scripts/startup_status.py
   DESTINATION lib/${PROJECT_NAME}
 )
 ament_package()

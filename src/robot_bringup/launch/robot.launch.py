@@ -203,5 +203,17 @@ def generate_launch_description():
                 condition=IfCondition(LaunchConfiguration("teleop")),
                 output="screen",
             ),
+            Node(
+                package="robot_bringup",
+                executable="startup_status.py",
+                name="startup_status",
+                parameters=[
+                    {
+                        "use_sim_time": ParameterValue(use_sim_time, value_type=bool),
+                        "status_timeout": 40.0,
+                    }
+                ],
+                output="screen",
+            ),
         ]
     )
