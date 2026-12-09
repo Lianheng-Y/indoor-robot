@@ -4,4 +4,6 @@ log/
 __pycache__/
 *.pyc
 MUJOCO_LOG.TXT
+CLAUDE.md
+.claude/
 
