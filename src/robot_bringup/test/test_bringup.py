@@ -47,14 +47,11 @@ class BringupIntegrationTest(unittest.TestCase):
             parents[child] = parent
         self.assertEqual(parents["base_link"], "base_footprint")
         self.assertEqual(parents["lidar_link"], "base_link")
-        launch = (ROOT / "src/robot_bringup/launch/robot.launch.py").read_text()
-        self.assertEqual(launch.count('"--frame-id", "map"'), 1)
-        self.assertIn('"--child-frame-id", "odom"', launch)
 
     def test_complete_patrol_launch_contains_task_nodes(self):
         launch = (ROOT / "src/robot_bringup/launch/robot.launch.py").read_text()
-        self.assertIn('executable="point_controller_node"', launch)
         self.assertIn('executable="task_manager_node"', launch)
+        self.assertIn("navigate_to_pose_robot", launch)
 
     def test_default_waypoints_are_clear_of_furniture(self):
         scene = load_indoor_scene()
@@ -103,20 +100,18 @@ class BringupIntegrationTest(unittest.TestCase):
             )
         self.assertTrue((ROOT / "src/robot_bringup/launch/robot.launch.py").is_file())
 
-    def test_unified_launch_has_all_backends_and_mujoco(self):
+    def test_unified_launch_is_full_sim(self):
         launch = (ROOT / "src/robot_bringup/launch/robot.launch.py").read_text()
-        self.assertIn('default_value="full"', launch)
         self.assertIn("mujoco_viewer.py", launch)
         self.assertIn("nav2_pose_bridge.py", launch)
         self.assertIn("gz_sim.launch.py", launch)
-        self.assertIn("base_driver_node", launch)
-        self.assertIn("point_controller_node", launch)
-        self.assertIn("velocity_safety_node", launch)
         self.assertIn("task_manager_node", launch)
         self.assertIn("wasd_teleop", launch)
-        # RViz is opt-in; MuJoCo is the default 3D window.
-        self.assertIn("mujoco_viewer.py", launch)
         self.assertIn("navigate_to_pose_robot", launch)
+        # light / nav / real backends are not launched anymore.
+        self.assertNotIn("base_driver_node", launch)
+        self.assertNotIn("point_controller_node", launch)
+        self.assertNotIn("velocity_safety_node", launch)
 
     def test_nav2_launch_disables_unconfigured_costmap_filters(self):
         launch = (ROOT / "src/robot_bringup/launch/robot.launch.py").read_text()

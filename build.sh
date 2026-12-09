@@ -4,30 +4,22 @@ set -e
 
 usage() {
   cat <<'EOF'
-Usage: ./build.sh [-m MODE] [launch args...]
+Usage: ./build.sh [launch args...]
 
-Modes: full (default), light, nav, real
+Build the workspace and start the default full simulation.
 
 Examples:
   ./build.sh
-  ./build.sh -m light
-  ./build.sh -m nav
-  ./build.sh -m full mujoco:=false
+  ./build.sh mujoco:=false
+  ./build.sh map:=/absolute/path/to/map.yaml
 EOF
 }
 
-mode="full"
-while getopts ":m:h" option; do
+while getopts ":h" option; do
   case "$option" in
-    m) mode="$OPTARG" ;;
     h)
       usage
       exit 0
-      ;;
-    :)
-      printf 'Option -%s requires an argument.\n' "$OPTARG" >&2
-      usage >&2
-      exit 2
       ;;
     \?)
       printf 'Unknown option: -%s\n' "$OPTARG" >&2
@@ -37,15 +29,6 @@ while getopts ":m:h" option; do
   esac
 done
 shift "$((OPTIND - 1))"
-
-case "$mode" in
-  full|light|nav|real) ;;
-  *)
-    printf 'Invalid mode: %s\n' "$mode" >&2
-    usage >&2
-    exit 2
-    ;;
-esac
 
 workspace_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$workspace_dir"
@@ -66,4 +49,4 @@ fi
 
 colcon build --symlink-install
 source install/setup.bash
-exec ros2 launch robot_bringup robot.launch.py "mode:=$mode" "$@"
+exec ros2 launch robot_bringup robot.launch.py "$@"

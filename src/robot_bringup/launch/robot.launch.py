@@ -8,42 +8,17 @@ from launch.actions import (
     IncludeLaunchDescription,
     LogInfo,
 )
-from launch.conditions import IfCondition, UnlessCondition
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
+
 try:
     import xacro
 except ModuleNotFoundError:
     xacro = None
-
-
-def _mode_in(*names: str) -> IfCondition:
-    quoted = ", ".join(f"'{n}'" for n in names)
-    return IfCondition(
-        PythonExpression(["'", LaunchConfiguration("mode"), f"' in [{quoted}]"])
-    )
-
-
-def _mode_not(*names: str) -> UnlessCondition:
-    quoted = ", ".join(f"'{n}'" for n in names)
-    return UnlessCondition(
-        PythonExpression(["'", LaunchConfiguration("mode"), f"' in [{quoted}]"])
-    )
-
-
-def _nav2_on() -> IfCondition:
-    return IfCondition(
-        PythonExpression(
-            [
-                "'", LaunchConfiguration("mode"), "' in ['full', 'nav'] or ('",
-                LaunchConfiguration("mode"), "' == 'real' and '",
-                LaunchConfiguration("nav"), "' == 'true')",
-            ]
-        )
-    )
 
 
 def generate_launch_description():
@@ -52,7 +27,6 @@ def generate_launch_description():
     nav2_share = Path(get_package_share_directory("nav2_bringup"))
     gz_share = Path(get_package_share_directory("ros_gz_sim"))
 
-    mode = LaunchConfiguration("mode")
     use_sim_time = LaunchConfiguration("use_sim_time")
     auto_start = LaunchConfiguration("auto_start")
     parameters = str(bringup_share / "config" / "robot.yaml")
@@ -64,18 +38,7 @@ def generate_launch_description():
         )
     else:
         robot_description = ParameterValue(
-            Command(
-                [
-                    "xacro ", str(xacro_path),
-                    " hardware_plugin:=", LaunchConfiguration("hardware_plugin"),
-                    " transport:=", LaunchConfiguration("transport"),
-                    " serial_port:=", LaunchConfiguration("serial_port"),
-                    " baud_rate:=", LaunchConfiguration("baud_rate"),
-                    " can_interface:=", LaunchConfiguration("can_interface"),
-                    " encoder_cpr:=", LaunchConfiguration("encoder_cpr"),
-                    " gear_ratio:=", LaunchConfiguration("gear_ratio"),
-                ]
-            ),
+            Command(["xacro ", str(xacro_path)]),
             value_type=str,
         )
 
@@ -99,31 +62,13 @@ def generate_launch_description():
     return LaunchDescription(
         [
             DeclareLaunchArgument(
-                "mode",
-                default_value="full",
-                description=(
-                    "full=Gazebo+Nav2+tasks+MuJoCo; "
-                    "light=kinematic+point controller+tasks+MuJoCo; "
-                    "nav=kinematic+Nav2+MuJoCo; "
-                    "real=ros2_control+MuJoCo"
-                ),
-                choices=["full", "light", "nav", "real"],
-            ),
-            DeclareLaunchArgument(
                 "use_sim_time",
-                default_value=PythonExpression(
-                    ["'true' if '", mode, "' == 'full' else 'false'"]
-                ),
-                description="Use the Gazebo clock (default: true in full mode)",
+                default_value="true",
+                description="Use the Gazebo clock",
             ),
             DeclareLaunchArgument("auto_start", default_value="false"),
             DeclareLaunchArgument("mujoco", default_value="true"),
             DeclareLaunchArgument("rviz", default_value="false"),
-            DeclareLaunchArgument(
-                "nav",
-                default_value="false",
-                description="Also start Nav2 in real mode (ignored in full/nav)",
-            ),
             DeclareLaunchArgument("autostart", default_value="true"),
             DeclareLaunchArgument("teleop", default_value="false"),
             DeclareLaunchArgument("gz_gui", default_value="false"),
@@ -138,19 +83,8 @@ def generate_launch_description():
                 "params_file",
                 default_value=str(bringup_share / "config" / "nav2_params.yaml"),
             ),
-            DeclareLaunchArgument(
-                "hardware_plugin",
-                default_value="mock_components/GenericSystem",
-                description="ros2_control plugin (real mode)",
-            ),
-            DeclareLaunchArgument("transport", default_value="serial"),
-            DeclareLaunchArgument("serial_port", default_value="/dev/ttyUSB0"),
-            DeclareLaunchArgument("baud_rate", default_value="115200"),
-            DeclareLaunchArgument("can_interface", default_value="can0"),
-            DeclareLaunchArgument("encoder_cpr", default_value="4096"),
-            DeclareLaunchArgument("gear_ratio", default_value="1.0"),
-            LogInfo(msg=["robot.launch mode: ", mode]),
-            # --- Gazebo physics (full) ---
+            LogInfo(msg="robot.launch mode: full"),
+            # --- Gazebo physics ---
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(
                     str(gz_share / "launch" / "gz_sim.launch.py")
@@ -166,7 +100,6 @@ def generate_launch_description():
                         ]
                     )
                 }.items(),
-                condition=_mode_in("full"),
             ),
             Node(
                 package="ros_gz_sim",
@@ -174,7 +107,6 @@ def generate_launch_description():
                 name="spawn_robot",
                 arguments=["-topic", "robot_description", "-name", "indoor_robot"],
                 output="log",
-                condition=_mode_in("full"),
             ),
             Node(
                 package="ros_gz_bridge",
@@ -191,7 +123,6 @@ def generate_launch_description():
                 ],
                 parameters=[sim_time_param],
                 output="log",
-                condition=_mode_in("full"),
             ),
             # --- robot description ---
             Node(
@@ -201,46 +132,7 @@ def generate_launch_description():
                 parameters=[{"robot_description": robot_description, **sim_time_param}],
                 output="log",
             ),
-            # --- static map -> odom when Nav2/AMCL is not publishing it ---
-            Node(
-                package="tf2_ros",
-                executable="static_transform_publisher",
-                name="map_to_odom",
-                arguments=[
-                    "--x", "0", "--y", "0", "--z", "0", "--yaw", "0",
-                    "--frame-id", "map", "--child-frame-id", "odom",
-                ],
-                parameters=[sim_time_param],
-                output="log",
-                condition=_mode_in("light"),
-            ),
-            # --- kinematic simulator (light / nav) ---
-            Node(
-                package="robot_base_driver",
-                executable="base_driver_node",
-                name="base_driver",
-                parameters=[parameters, sim_time_param],
-                output="log",
-                condition=_mode_in("light", "nav"),
-            ),
-            # --- point controller (light only; Nav2 owns /cmd_vel elsewhere) ---
-            Node(
-                package="robot_navigation",
-                executable="point_controller_node",
-                name="point_controller",
-                parameters=[parameters, sim_time_param],
-                output="log",
-                condition=_mode_in("light"),
-            ),
             # --- tasks ---
-            Node(
-                package="robot_tasks",
-                executable="task_manager_node",
-                name="task_manager",
-                parameters=task_params,
-                output="log",
-                condition=_mode_in("light"),
-            ),
             Node(
                 package="robot_tasks",
                 executable="task_manager_node",
@@ -248,7 +140,6 @@ def generate_launch_description():
                 parameters=task_params,
                 remappings=[("navigate_to_pose", "navigate_to_pose_robot")],
                 output="log",
-                condition=_nav2_on(),
             ),
             # --- Nav2 ---
             IncludeLaunchDescription(
@@ -265,7 +156,6 @@ def generate_launch_description():
                     "use_speed_zones": "False",
                     "use_composition": "False",
                 }.items(),
-                condition=_nav2_on(),
             ),
             Node(
                 package="robot_bringup",
@@ -273,16 +163,6 @@ def generate_launch_description():
                 name="nav2_pose_bridge",
                 parameters=[sim_time_param],
                 output="log",
-                condition=_nav2_on(),
-            ),
-            # --- goal relay (light: point controller; Nav2 modes: bridge) ---
-            Node(
-                package="robot_bringup",
-                executable="goal_relay.py",
-                name="goal_relay",
-                parameters=[sim_time_param],
-                output="log",
-                condition=_mode_in("light"),
             ),
             Node(
                 package="robot_bringup",
@@ -291,46 +171,6 @@ def generate_launch_description():
                 parameters=[sim_time_param],
                 remappings=[("navigate_to_pose", "navigate_to_pose_robot")],
                 output="log",
-                condition=_nav2_on(),
-            ),
-            # --- real robot ros2_control ---
-            Node(
-                package="robot_base_driver",
-                executable="velocity_safety_node",
-                name="velocity_safety",
-                parameters=[parameters, sim_time_param],
-                output="log",
-                condition=_mode_in("real"),
-            ),
-            Node(
-                package="controller_manager",
-                executable="ros2_control_node",
-                name="controller_manager",
-                parameters=[
-                    str(bringup_share / "config" / "ros2_control.yaml"),
-                    {"robot_description": robot_description},
-                ],
-                remappings=[
-                    ("~/robot_description", "/robot_description"),
-                    ("/diff_drive_controller/cmd_vel_unstamped", "/cmd_vel_safe"),
-                    ("/diff_drive_controller/odom", "/odom"),
-                ],
-                output="log",
-                condition=_mode_in("real"),
-            ),
-            Node(
-                package="controller_manager",
-                executable="spawner",
-                arguments=["joint_state_broadcaster", "--controller-manager", "/controller_manager"],
-                output="log",
-                condition=_mode_in("real"),
-            ),
-            Node(
-                package="controller_manager",
-                executable="spawner",
-                arguments=["diff_drive_controller", "--controller-manager", "/controller_manager"],
-                output="log",
-                condition=_mode_in("real"),
             ),
             # --- visualization ---
             Node(
