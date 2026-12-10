@@ -40,7 +40,8 @@ def main() -> None:
     node = GoalRelay()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, RuntimeError):
+        # RuntimeError: rclpy may fail to take a message while the node is being torn down
         pass
     finally:
         node.destroy_node()

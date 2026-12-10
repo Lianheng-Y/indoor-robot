@@ -4,6 +4,7 @@ include_directories(include)
 
 find_package(ament_cmake REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(lifecycle_msgs REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(rclcpp_action REQUIRED)
 find_package(robot_interfaces REQUIRED)
@@ -14,13 +15,14 @@ find_package(visualization_msgs REQUIRED)
 add_executable(task_manager_node src/task_manager_node.cpp)
 if(COMMAND ament_target_dependencies)
   ament_target_dependencies(
-    task_manager_node geometry_msgs rclcpp rclcpp_action robot_interfaces std_msgs sensor_msgs visualization_msgs)
+    task_manager_node geometry_msgs lifecycle_msgs rclcpp rclcpp_action robot_interfaces std_msgs sensor_msgs visualization_msgs)
 else()
   target_link_libraries(
     task_manager_node
     rclcpp::rclcpp
     rclcpp_action::rclcpp_action
     ${geometry_msgs_TARGETS}
+    ${lifecycle_msgs_TARGETS}
     ${robot_interfaces_TARGETS}
     ${std_msgs_TARGETS}
     ${sensor_msgs_TARGETS}

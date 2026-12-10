@@ -154,7 +154,7 @@ def generate_launch_description():
                     "log_level": "error",
                     "use_keepout_zones": "False",
                     "use_speed_zones": "False",
-                    "use_composition": "False",
+                    "use_composition": "True",
                 }.items(),
             ),
             Node(

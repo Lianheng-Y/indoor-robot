@@ -60,6 +60,12 @@ def quat_z_to(direction):
     return np.array([qw, ax[0] * qs, ax[1] * qs, ax[2] * qs])
 
 
+def quat_to_mat(q):
+    mat = np.zeros(9)
+    mujoco.mju_quat2Mat(mat, np.asarray(q, dtype=float))
+    return mat
+
+
 def resolve_xml(param: str) -> Path:
     if param:
         p = Path(param)
@@ -163,6 +169,7 @@ class MujocoViewer(Node):
         self.declare_parameter("joints_topic", "joint_states")
         self.declare_parameter("show_scan", True)
         self.declare_parameter("show_waypoints", True)
+        self.declare_parameter("show_path", False)
         self.declare_parameter("follow", False)
         self.declare_parameter("scan_point_size", 0.025)
         self.declare_parameter("wheel_radius", 0.10)
@@ -186,6 +193,7 @@ class MujocoViewer(Node):
         self.scan_size = float(self.get_parameter("scan_point_size").value)
         self.show_scan = bool(self.get_parameter("show_scan").value)
         self.show_waypoints = bool(self.get_parameter("show_waypoints").value)
+        self.show_path = bool(self.get_parameter("show_path").value)
         self.follow = bool(self.get_parameter("follow").value)
         if self.wheel_r <= 0.0 or self.wheel_sep <= 0.0:
             raise SystemExit("wheel_radius and wheel_separation must be positive")
@@ -434,13 +442,16 @@ class MujocoViewer(Node):
         model.geom_pos[self.scan_ids] = pos
         model.geom_rgba[self.scan_ids, 3] = np.where(valid, 0.85, 0.0)
 
-    def _apply_markers(self, model, markers) -> None:
+    def _apply_markers(self, model, data, markers) -> None:
         model.geom_pos[self.wp_ids] = (0.0, 0.0, HIDDEN_Z)
         model.geom_rgba[self.wp_ids, 3] = 0.0
         model.geom_pos[self.path_ids] = (0.0, 0.0, HIDDEN_Z)
         model.geom_rgba[self.path_ids, 3] = 0.0
         model.geom_pos[self.goal_id] = (0.0, 0.0, HIDDEN_Z)
         model.geom_rgba[self.goal_id, 3] = 0.0
+        data.geom_xpos[self.wp_ids] = (0.0, 0.0, HIDDEN_Z)
+        data.geom_xpos[self.path_ids] = (0.0, 0.0, HIDDEN_Z)
+        data.geom_xpos[self.goal_id] = (0.0, 0.0, HIDDEN_Z)
         if not self.show_waypoints or markers is None:
             return
         wp_i = 0
@@ -454,10 +465,12 @@ class MujocoViewer(Node):
                 for p in m.points:
                     if wp_i >= MAX_WAYPOINTS:
                         break
-                    model.geom_pos[self.wp_ids[wp_i]] = (p.x, p.y, p.z)
+                    pos = (p.x, p.y, p.z)
+                    model.geom_pos[self.wp_ids[wp_i]] = pos
                     model.geom_rgba[self.wp_ids[wp_i]] = rgba
+                    data.geom_xpos[self.wp_ids[wp_i]] = pos
                     wp_i += 1
-            elif m.type == Marker.LINE_STRIP and m.ns == "path":
+            elif m.type == Marker.LINE_STRIP and m.ns == "path" and self.show_path:
                 a = m.color.a if m.color.a > 0.0 else 0.55
                 rgba = [m.color.r, m.color.g, m.color.b, a]
                 pts = list(m.points)
@@ -468,30 +481,32 @@ class MujocoViewer(Node):
                     length = float(np.linalg.norm(d))
                     if length < 1e-6:
                         continue
-                    model.geom_pos[self.path_ids[path_i]] = (
+                    mid = (
                         0.5 * (p0.x + p1.x),
                         0.5 * (p0.y + p1.y),
                         0.5 * (p0.z + p1.z),
                     )
-                    model.geom_quat[self.path_ids[path_i]] = quat_z_to(d)
-                    model.geom_size[self.path_ids[path_i], 1] = length / 2.0
-                    model.geom_rgba[self.path_ids[path_i]] = rgba
+                    q = quat_z_to(d)
+                    gid = self.path_ids[path_i]
+                    model.geom_pos[gid] = mid
+                    model.geom_quat[gid] = q
+                    model.geom_size[gid, 1] = length / 2.0
+                    model.geom_rgba[gid] = rgba
+                    data.geom_xpos[gid] = mid
+                    data.geom_xmat[gid] = quat_to_mat(q)
                     path_i += 1
             elif m.type == Marker.SPHERE and m.ns == "current":
-                model.geom_pos[self.goal_id] = (
-                    m.pose.position.x,
-                    m.pose.position.y,
-                    m.pose.position.z,
-                )
+                pos = (m.pose.position.x, m.pose.position.y, m.pose.position.z)
+                model.geom_pos[self.goal_id] = pos
                 model.geom_rgba[self.goal_id, 3] = 1.0
+                data.geom_xpos[self.goal_id] = pos
 
     def _apply(self, model, data) -> tuple:
         odom, scan, markers, status, joints = self.room.snapshot()
         self._apply_odom(data, odom)
         self._apply_wheels(data, joints)
         self._apply_scan(model, scan)
-        self._apply_markers(model, markers)
-        return odom, status
+        return odom, status, markers
 
     def _overlay(self, viewer, odom, status: str) -> None:
         if odom is None:
@@ -535,8 +550,9 @@ class MujocoViewer(Node):
             while viewer.is_running():
                 now = time.monotonic()
                 with viewer.lock():
-                    odom, status = self._apply(self.model, self.data)
+                    odom, status, markers = self._apply(self.model, self.data)
                     mujoco.mj_forward(self.model, self.data)
+                    self._apply_markers(self.model, self.data, markers)
                     if self.follow and odom is not None:
                         viewer.cam.lookat[0] = odom[0]
                         viewer.cam.lookat[1] = odom[1]

@@ -18,18 +18,7 @@ def _has_node(node, keyword: str) -> bool:
     return False
 
 
-def main() -> None:
-    rclpy.init()
-    node = Node("startup_status")
-    use_sim_time = node.get_parameter_or(
-        "use_sim_time", Parameter("use_sim_time", value=True)
-    ).value
-    timeout = float(
-        node.get_parameter_or("status_timeout", Parameter("status_timeout", value=40.0)).value
-    )
-    if use_sim_time:
-        node.set_parameters([Parameter("use_sim_time", value=True)])
-
+def _wait_summary(node: Node, timeout: float) -> dict:
     odom_qos = QoSProfile(
         depth=1,
         reliability=ReliabilityPolicy.BEST_EFFORT,
@@ -47,6 +36,7 @@ def main() -> None:
         "mujoco": False,
         "task": False,
     }
+    nav_future = None
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         rclpy.spin_once(node, timeout_sec=0.2)
@@ -56,16 +46,48 @@ def main() -> None:
             state["mujoco"] = True
         if not state["task"] and _has_node(node, "task_manager"):
             state["task"] = True
-        if not state["nav2"] and bt_cli.service_is_ready():
-            fut = bt_cli.call_async(GetState.Request())
-            wait_end = time.monotonic() + 1.0
-            while not fut.done() and time.monotonic() < wait_end:
-                rclpy.spin_once(node, timeout_sec=0.1)
-            if fut.done() and fut.result() is not None:
-                if fut.result().current_state.label == "active":
+        if not state["nav2"]:
+            if nav_future is None and bt_cli.service_is_ready():
+                nav_future = bt_cli.call_async(GetState.Request())
+            if nav_future is not None and nav_future.done():
+                try:
+                    response = nav_future.result()
+                except Exception:
+                    response = None
+                nav_future = None
+                if response is not None and response.current_state.label == "active":
                     state["nav2"] = True
         if all(state.values()):
             break
+    return state
+
+
+def main() -> None:
+    rclpy.init()
+    node = Node("startup_status")
+    state = None
+    try:
+        use_sim_time = node.get_parameter_or(
+            "use_sim_time", Parameter("use_sim_time", value=True)
+        ).value
+        timeout = float(
+            node.get_parameter_or("status_timeout", Parameter("status_timeout", value=40.0)).value
+        )
+        if use_sim_time:
+            node.set_parameters([Parameter("use_sim_time", value=True)])
+        state = _wait_summary(node, timeout)
+    except KeyboardInterrupt:
+        state = None
+    finally:
+        try:
+            node.destroy_node()
+        except Exception:
+            pass
+        if rclpy.ok():
+            rclpy.shutdown()
+
+    if state is None:
+        return
 
     def mark(ok: bool) -> str:
         return "成功" if ok else "未就绪"
@@ -78,10 +100,6 @@ def main() -> None:
     if not state["nav2"]:
         print("             bt_navigator 未 active，导航目标会被拒")
     print("==============================")
-
-    node.destroy_node()
-    if rclpy.ok():
-        rclpy.shutdown()
 
 
 if __name__ == "__main__":

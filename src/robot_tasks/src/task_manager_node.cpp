@@ -8,6 +8,8 @@
 #include <vector>
 
 #include <geometry_msgs/msg/pose_stamped.hpp>
+#include <lifecycle_msgs/msg/state.hpp>
+#include <lifecycle_msgs/srv/get_state.hpp>
 #include <rclcpp/rclcpp.hpp>
 #include <rclcpp_action/rclcpp_action.hpp>
 #include <robot_interfaces/action/navigate_to_pose.hpp>
@@ -81,8 +83,26 @@ public:
     timer_ = create_wall_timer(100ms, [this]() { tick(); });
     publish("idle");
     if (auto_start_) {
-      startup_timer_ = create_wall_timer(500ms, [this]() {
-        startup_timer_->cancel();
+      bt_state_client_ = create_client<lifecycle_msgs::srv::GetState>("bt_navigator/get_state");
+      publish("waiting_nav2");
+      startup_timer_ = create_wall_timer(500ms, [this]() { poll_auto_start(); });
+    }
+  }
+
+private:
+  void poll_auto_start() {
+    if (auto_started_ || state_query_pending_) return;
+    if (!bt_state_client_->service_is_ready()) return;
+    state_query_pending_ = true;
+    auto request = std::make_shared<lifecycle_msgs::srv::GetState::Request>();
+    bt_state_client_->async_send_request(
+      request,
+      [this](rclcpp::Client<lifecycle_msgs::srv::GetState>::SharedFuture fut) {
+        state_query_pending_ = false;
+        if (auto_started_) return;
+        if (fut.get()->current_state.id != lifecycle_msgs::msg::State::PRIMARY_STATE_ACTIVE) return;
+        auto_started_ = true;
+        if (startup_timer_) startup_timer_->cancel();
         if (resume_on_start_ && load()) {
           state_ = State::PATROL;
           publish("resuming");
@@ -91,10 +111,8 @@ public:
           start_patrol();
         }
       });
-    }
   }
 
-private:
   rclcpp_action::GoalResponse validate_goal(const Waypoints::Goal & g) {
     if (g.waypoints.empty() ||
       (!g.dwell_times.empty() && g.dwell_times.size() != g.waypoints.size())) {
@@ -503,6 +521,9 @@ private:
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr command_sub_;
   rclcpp::Subscription<sensor_msgs::msg::BatteryState>::SharedPtr battery_sub_;
   rclcpp::TimerBase::SharedPtr timer_, startup_timer_;
+  rclcpp::Client<lifecycle_msgs::srv::GetState>::SharedPtr bt_state_client_;
+  bool auto_started_{false};
+  bool state_query_pending_{false};
 };
 
 int main(int argc, char ** argv) {
