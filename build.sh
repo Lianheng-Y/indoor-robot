@@ -49,4 +49,12 @@ fi
 
 colcon build --symlink-install
 source install/setup.bash
+
+# Ctrl+C 只杀 launch 包装进程，gz-sim-main 会被 systemd 收养并继续发 /clock 和 /tf，
+# 下次启动会 TF_OLD_DATA 刷屏。启动前先清掉本项目的残留仿真器。
+pkill -f 'gz-sim-main.*indoor_world' 2>/dev/null || true
+
+# 局域网里有真机在发 FAST-LIO / RTK，SUBNET 发现会把两套系统混在一起
+export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
+
 exec ros2 launch robot_bringup robot.launch.py "$@"
