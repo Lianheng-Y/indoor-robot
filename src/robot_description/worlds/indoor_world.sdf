@@ -49,10 +49,10 @@
       <link name="floor">
         <pose>0.0 0.0 -0.04 0 0 0</pose>
         <collision name="floor_collision">
-          <geometry><box><size>10.0 10.0 0.08</size></box></geometry>
+          <geometry><box><size>16.0 16.0 0.08</size></box></geometry>
         </collision>
         <visual name="floor_visual">
-          <geometry><box><size>10.0 10.0 0.08</size></box></geometry>
+          <geometry><box><size>16.0 16.0 0.08</size></box></geometry>
           <material>
             <ambient>0.5 0.37 0.24 1</ambient>
             <diffuse>0.5 0.37 0.24 1</diffuse>
@@ -60,12 +60,12 @@
         </visual>
       </link>
       <link name="wall_south">
-        <pose>0.0 -5.1 1.1 0 0 0</pose>
+        <pose>0.0 -8.1 1.1 0 0 0</pose>
         <collision name="wall_south_collision">
-          <geometry><box><size>10.4 0.2 2.2</size></box></geometry>
+          <geometry><box><size>16.4 0.2 2.2</size></box></geometry>
         </collision>
         <visual name="wall_south_visual">
-          <geometry><box><size>10.4 0.2 2.2</size></box></geometry>
+          <geometry><box><size>16.4 0.2 2.2</size></box></geometry>
           <material>
             <ambient>0.82 0.78 0.72 1</ambient>
             <diffuse>0.82 0.78 0.72 1</diffuse>
@@ -73,12 +73,12 @@
         </visual>
       </link>
       <link name="wall_north">
-        <pose>0.0 5.1 1.1 0 0 0</pose>
+        <pose>0.0 8.1 1.1 0 0 0</pose>
         <collision name="wall_north_collision">
-          <geometry><box><size>10.4 0.2 2.2</size></box></geometry>
+          <geometry><box><size>16.4 0.2 2.2</size></box></geometry>
         </collision>
         <visual name="wall_north_visual">
-          <geometry><box><size>10.4 0.2 2.2</size></box></geometry>
+          <geometry><box><size>16.4 0.2 2.2</size></box></geometry>
           <material>
             <ambient>0.82 0.78 0.72 1</ambient>
             <diffuse>0.82 0.78 0.72 1</diffuse>
@@ -86,12 +86,12 @@
         </visual>
       </link>
       <link name="wall_west">
-        <pose>-5.1 0.0 1.1 0 0 0</pose>
+        <pose>-8.1 0.0 1.1 0 0 0</pose>
         <collision name="wall_west_collision">
-          <geometry><box><size>0.2 10.4 2.2</size></box></geometry>
+          <geometry><box><size>0.2 16.4 2.2</size></box></geometry>
         </collision>
         <visual name="wall_west_visual">
-          <geometry><box><size>0.2 10.4 2.2</size></box></geometry>
+          <geometry><box><size>0.2 16.4 2.2</size></box></geometry>
           <material>
             <ambient>0.82 0.78 0.72 1</ambient>
             <diffuse>0.82 0.78 0.72 1</diffuse>
@@ -99,12 +99,12 @@
         </visual>
       </link>
       <link name="wall_east">
-        <pose>5.1 0.0 1.1 0 0 0</pose>
+        <pose>8.1 0.0 1.1 0 0 0</pose>
         <collision name="wall_east_collision">
-          <geometry><box><size>0.2 10.4 2.2</size></box></geometry>
+          <geometry><box><size>0.2 16.4 2.2</size></box></geometry>
         </collision>
         <visual name="wall_east_visual">
-          <geometry><box><size>0.2 10.4 2.2</size></box></geometry>
+          <geometry><box><size>0.2 16.4 2.2</size></box></geometry>
           <material>
             <ambient>0.82 0.78 0.72 1</ambient>
             <diffuse>0.82 0.78 0.72 1</diffuse>
@@ -112,12 +112,12 @@
         </visual>
       </link>
       <link name="wall_y_left">
-        <pose>-3.75 1.8 1.1 0 0 0</pose>
+        <pose>-6.25 2.6 1.1 0 0 0</pose>
         <collision name="wall_y_left_collision">
-          <geometry><box><size>2.7 0.15 2.2</size></box></geometry>
+          <geometry><box><size>3.7 0.15 2.2</size></box></geometry>
         </collision>
         <visual name="wall_y_left_visual">
-          <geometry><box><size>2.7 0.15 2.2</size></box></geometry>
+          <geometry><box><size>3.7 0.15 2.2</size></box></geometry>
           <material>
             <ambient>0.82 0.78 0.72 1</ambient>
             <diffuse>0.82 0.78 0.72 1</diffuse>
@@ -125,12 +125,12 @@
         </visual>
       </link>
       <link name="wall_y_mid">
-        <pose>0.6 1.8 1.1 0 0 0</pose>
+        <pose>0.9 2.6 1.1 0 0 0</pose>
         <collision name="wall_y_mid_collision">
-          <geometry><box><size>4.0 0.15 2.2</size></box></geometry>
+          <geometry><box><size>5.8 0.15 2.2</size></box></geometry>
         </collision>
         <visual name="wall_y_mid_visual">
-          <geometry><box><size>4.0 0.15 2.2</size></box></geometry>
+          <geometry><box><size>5.8 0.15 2.2</size></box></geometry>
           <material>
             <ambient>0.82 0.78 0.72 1</ambient>
             <diffuse>0.82 0.78 0.72 1</diffuse>
@@ -138,12 +138,12 @@
         </visual>
       </link>
       <link name="wall_y_right">
-        <pose>4.35 1.8 1.1 0 0 0</pose>
+        <pose>7.15 2.6 1.1 0 0 0</pose>
         <collision name="wall_y_right_collision">
-          <geometry><box><size>1.5 0.15 2.2</size></box></geometry>
+          <geometry><box><size>1.9 0.15 2.2</size></box></geometry>
         </collision>
         <visual name="wall_y_right_visual">
-          <geometry><box><size>1.5 0.15 2.2</size></box></geometry>
+          <geometry><box><size>1.9 0.15 2.2</size></box></geometry>
           <material>
             <ambient>0.82 0.78 0.72 1</ambient>
             <diffuse>0.82 0.78 0.72 1</diffuse>
@@ -151,12 +151,12 @@
         </visual>
       </link>
       <link name="wall_x_south">
-        <pose>2.0 -4.25 1.1 0 0 0</pose>
+        <pose>2.0 -6.45 1.1 0 0 0</pose>
         <collision name="wall_x_south_collision">
-          <geometry><box><size>0.15 1.7 2.2</size></box></geometry>
+          <geometry><box><size>0.15 3.3 2.2</size></box></geometry>
         </collision>
         <visual name="wall_x_south_visual">
-          <geometry><box><size>0.15 1.7 2.2</size></box></geometry>
+          <geometry><box><size>0.15 3.3 2.2</size></box></geometry>
           <material>
             <ambient>0.82 0.78 0.72 1</ambient>
             <diffuse>0.82 0.78 0.72 1</diffuse>
@@ -164,12 +164,12 @@
         </visual>
       </link>
       <link name="wall_x_north">
-        <pose>2.0 -0.3 1.1 0 0 0</pose>
+        <pose>2.0 0.1 1.1 0 0 0</pose>
         <collision name="wall_x_north_collision">
-          <geometry><box><size>0.15 4.2 2.2</size></box></geometry>
+          <geometry><box><size>0.15 5.0 2.2</size></box></geometry>
         </collision>
         <visual name="wall_x_north_visual">
-          <geometry><box><size>0.15 4.2 2.2</size></box></geometry>
+          <geometry><box><size>0.15 5.0 2.2</size></box></geometry>
           <material>
             <ambient>0.82 0.78 0.72 1</ambient>
             <diffuse>0.82 0.78 0.72 1</diffuse>
@@ -177,12 +177,12 @@
         </visual>
       </link>
       <link name="wall_divider">
-        <pose>0.5 3.45 1.1 0 0 0</pose>
+        <pose>0.5 5.3 1.1 0 0 0</pose>
         <collision name="wall_divider_collision">
-          <geometry><box><size>0.15 3.3 2.2</size></box></geometry>
+          <geometry><box><size>0.15 5.4 2.2</size></box></geometry>
         </collision>
         <visual name="wall_divider_visual">
-          <geometry><box><size>0.15 3.3 2.2</size></box></geometry>
+          <geometry><box><size>0.15 5.4 2.2</size></box></geometry>
           <material>
             <ambient>0.82 0.78 0.72 1</ambient>
             <diffuse>0.82 0.78 0.72 1</diffuse>
@@ -190,7 +190,7 @@
         </visual>
       </link>
       <link name="sofa_seat">
-        <pose>-3.2 -3.2 0.22 0 0 0</pose>
+        <pose>-5.0 -5.8 0.22 0 0 0</pose>
         <collision name="sofa_seat_collision">
           <geometry><box><size>2.4 1.0 0.44</size></box></geometry>
         </collision>
@@ -203,7 +203,7 @@
         </visual>
       </link>
       <link name="sofa_back">
-        <pose>-3.2 -3.62 0.55 0 0 0</pose>
+        <pose>-5.0 -6.22 0.55 0 0 0</pose>
         <collision name="sofa_back_collision">
           <geometry><box><size>2.4 0.28 0.85</size></box></geometry>
         </collision>
@@ -216,7 +216,7 @@
         </visual>
       </link>
       <link name="sofa_arm_l">
-        <pose>-4.48 -3.2 0.4 0 0 0</pose>
+        <pose>-6.28 -5.8 0.4 0 0 0</pose>
         <collision name="sofa_arm_l_collision">
           <geometry><box><size>0.22 1.0 0.55</size></box></geometry>
         </collision>
@@ -229,7 +229,7 @@
         </visual>
       </link>
       <link name="sofa_arm_r">
-        <pose>-1.92 -3.2 0.4 0 0 0</pose>
+        <pose>-3.72 -5.8 0.4 0 0 0</pose>
         <collision name="sofa_arm_r_collision">
           <geometry><box><size>0.22 1.0 0.55</size></box></geometry>
         </collision>
@@ -242,7 +242,7 @@
         </visual>
       </link>
       <link name="sofa_cushion_l">
-        <pose>-3.68 -3.15 0.5 0 0 0</pose>
+        <pose>-5.48 -5.75 0.5 0 0 0</pose>
         <collision name="sofa_cushion_l_collision">
           <geometry><box><size>0.85 0.85 0.12</size></box></geometry>
         </collision>
@@ -255,7 +255,7 @@
         </visual>
       </link>
       <link name="sofa_cushion_r">
-        <pose>-2.72 -3.15 0.5 0 0 0</pose>
+        <pose>-4.52 -5.75 0.5 0 0 0</pose>
         <collision name="sofa_cushion_r_collision">
           <geometry><box><size>0.85 0.85 0.12</size></box></geometry>
         </collision>
@@ -268,7 +268,7 @@
         </visual>
       </link>
       <link name="coffee_top">
-        <pose>-3.2 -1.55 0.4 0 0 0</pose>
+        <pose>-5.0 -3.0 0.4 0 0 0</pose>
         <collision name="coffee_top_collision">
           <geometry><box><size>1.15 0.62 0.06</size></box></geometry>
         </collision>
@@ -281,7 +281,7 @@
         </visual>
       </link>
       <link name="coffee_legs">
-        <pose>-3.2 -1.55 0.18 0 0 0</pose>
+        <pose>-5.0 -3.0 0.18 0 0 0</pose>
         <collision name="coffee_legs_collision">
           <geometry><box><size>0.95 0.48 0.32</size></box></geometry>
         </collision>
@@ -294,7 +294,7 @@
         </visual>
       </link>
       <link name="tv_stand">
-        <pose>-3.2 0.7 0.25 0 0 0</pose>
+        <pose>-5.0 0.7 0.25 0 0 0</pose>
         <collision name="tv_stand_collision">
           <geometry><box><size>1.8 0.42 0.5</size></box></geometry>
         </collision>
@@ -307,7 +307,7 @@
         </visual>
       </link>
       <link name="tv_screen">
-        <pose>-3.2 0.74 0.95 0 0 0</pose>
+        <pose>-5.0 0.74 0.95 0 0 0</pose>
         <collision name="tv_screen_collision">
           <geometry><box><size>1.45 0.06 0.82</size></box></geometry>
         </collision>
@@ -320,7 +320,7 @@
         </visual>
       </link>
       <link name="plant_pot_living">
-        <pose>-4.55 -4.45 0.2 0 0 0</pose>
+        <pose>-6.12 0.7 0.2 0 0 0</pose>
         <collision name="plant_pot_living_collision">
           <geometry><cylinder><radius>0.22</radius><length>0.4</length></cylinder></geometry>
         </collision>
@@ -346,12 +346,12 @@
         </visual>
       </link>
       <link name="kitchen_counter">
-        <pose>4.52 -1.8 0.45 0 0 0</pose>
+        <pose>7.52 -1.4 0.45 0 0 0</pose>
         <collision name="kitchen_counter_collision">
-          <geometry><box><size>0.9 3.2 0.9</size></box></geometry>
+          <geometry><box><size>0.9 2.6 0.9</size></box></geometry>
         </collision>
         <visual name="kitchen_counter_visual">
-          <geometry><box><size>0.9 3.2 0.9</size></box></geometry>
+          <geometry><box><size>0.9 2.6 0.9</size></box></geometry>
           <material>
             <ambient>0.85 0.84 0.8 1</ambient>
             <diffuse>0.85 0.84 0.8 1</diffuse>
@@ -359,12 +359,12 @@
         </visual>
       </link>
       <link name="kitchen_top">
-        <pose>4.52 -1.8 0.93 0 0 0</pose>
+        <pose>7.52 -1.4 0.93 0 0 0</pose>
         <collision name="kitchen_top_collision">
-          <geometry><box><size>0.96 3.3 0.06</size></box></geometry>
+          <geometry><box><size>0.96 2.7 0.06</size></box></geometry>
         </collision>
         <visual name="kitchen_top_visual">
-          <geometry><box><size>0.96 3.3 0.06</size></box></geometry>
+          <geometry><box><size>0.96 2.7 0.06</size></box></geometry>
           <material>
             <ambient>0.35 0.35 0.38 1</ambient>
             <diffuse>0.35 0.35 0.38 1</diffuse>
@@ -372,7 +372,7 @@
         </visual>
       </link>
       <link name="kitchen_upper">
-        <pose>4.78 -1.8 1.7 0 0 0</pose>
+        <pose>7.725 -1.4 1.7 0 0 0</pose>
         <collision name="kitchen_upper_collision">
           <geometry><box><size>0.55 2.6 0.7</size></box></geometry>
         </collision>
@@ -385,7 +385,7 @@
         </visual>
       </link>
       <link name="fridge">
-        <pose>4.48 -4.35 0.95 0 0 0</pose>
+        <pose>7.55 0.35 0.95 0 0 0</pose>
         <collision name="fridge_collision">
           <geometry><box><size>0.85 0.8 1.9</size></box></geometry>
         </collision>
@@ -398,7 +398,7 @@
         </visual>
       </link>
       <link name="island">
-        <pose>3.15 -1.05 0.45 0 0 0</pose>
+        <pose>4.5 -0.9 0.45 0 0 0</pose>
         <collision name="island_collision">
           <geometry><box><size>1.1 0.75 0.9</size></box></geometry>
         </collision>
@@ -411,7 +411,7 @@
         </visual>
       </link>
       <link name="island_top">
-        <pose>3.15 -1.05 0.93 0 0 0</pose>
+        <pose>4.5 -0.9 0.93 0 0 0</pose>
         <collision name="island_top_collision">
           <geometry><box><size>1.2 0.85 0.06</size></box></geometry>
         </collision>
@@ -424,7 +424,7 @@
         </visual>
       </link>
       <link name="dining_top">
-        <pose>3.3 -3.6 0.38 0 0 0</pose>
+        <pose>5.0 -5.45 0.38 0 0 0</pose>
         <collision name="dining_top_collision">
           <geometry><box><size>1.5 0.9 0.07</size></box></geometry>
         </collision>
@@ -437,7 +437,7 @@
         </visual>
       </link>
       <link name="dining_legs">
-        <pose>3.3 -3.6 0.17 0 0 0</pose>
+        <pose>5.0 -5.45 0.17 0 0 0</pose>
         <collision name="dining_legs_collision">
           <geometry><box><size>1.15 0.65 0.34</size></box></geometry>
         </collision>
@@ -450,7 +450,7 @@
         </visual>
       </link>
       <link name="chair_0">
-        <pose>2.65 -3.6 0.23 0 0 0</pose>
+        <pose>4.04 -5.45 0.23 0 0 0</pose>
         <collision name="chair_0_collision">
           <geometry><box><size>0.42 0.42 0.46</size></box></geometry>
         </collision>
@@ -463,7 +463,7 @@
         </visual>
       </link>
       <link name="chair_1">
-        <pose>3.95 -3.6 0.23 0 0 0</pose>
+        <pose>5.96 -5.45 0.23 0 0 0</pose>
         <collision name="chair_1_collision">
           <geometry><box><size>0.42 0.42 0.46</size></box></geometry>
         </collision>
@@ -476,7 +476,7 @@
         </visual>
       </link>
       <link name="chair_2">
-        <pose>3.3 -4.25 0.23 0 0 0</pose>
+        <pose>5.0 -6.11 0.23 0 0 0</pose>
         <collision name="chair_2_collision">
           <geometry><box><size>0.42 0.42 0.46</size></box></geometry>
         </collision>
@@ -489,7 +489,7 @@
         </visual>
       </link>
       <link name="chair_3">
-        <pose>3.3 -2.95 0.23 0 0 0</pose>
+        <pose>5.0 -4.79 0.23 0 0 0</pose>
         <collision name="chair_3_collision">
           <geometry><box><size>0.42 0.42 0.46</size></box></geometry>
         </collision>
@@ -502,7 +502,7 @@
         </visual>
       </link>
       <link name="bed_frame">
-        <pose>-3.2 3.4 0.2 0 0 0</pose>
+        <pose>-4.0 5.25 0.2 0 0 0</pose>
         <collision name="bed_frame_collision">
           <geometry><box><size>2.1 1.8 0.4</size></box></geometry>
         </collision>
@@ -515,7 +515,7 @@
         </visual>
       </link>
       <link name="mattress">
-        <pose>-3.2 3.4 0.49 0 0 0</pose>
+        <pose>-4.0 5.25 0.49 0 0 0</pose>
         <collision name="mattress_collision">
           <geometry><box><size>2.0 1.7 0.18</size></box></geometry>
         </collision>
@@ -528,7 +528,7 @@
         </visual>
       </link>
       <link name="blanket">
-        <pose>-3.2 3.05 0.58 0 0 0</pose>
+        <pose>-4.0 4.9 0.58 0 0 0</pose>
         <collision name="blanket_collision">
           <geometry><box><size>2.0 1.05 0.08</size></box></geometry>
         </collision>
@@ -541,7 +541,7 @@
         </visual>
       </link>
       <link name="pillow">
-        <pose>-3.2 4.02 0.61 0 0 0</pose>
+        <pose>-4.0 5.87 0.61 0 0 0</pose>
         <collision name="pillow_collision">
           <geometry><box><size>1.45 0.42 0.12</size></box></geometry>
         </collision>
@@ -554,7 +554,7 @@
         </visual>
       </link>
       <link name="headboard">
-        <pose>-3.2 4.42 0.75 0 0 0</pose>
+        <pose>-4.0 6.27 0.75 0 0 0</pose>
         <collision name="headboard_collision">
           <geometry><box><size>2.1 0.14 0.9</size></box></geometry>
         </collision>
@@ -567,7 +567,7 @@
         </visual>
       </link>
       <link name="nightstand_l">
-        <pose>-4.5 4.15 0.25 0 0 0</pose>
+        <pose>-5.3 6.0 0.25 0 0 0</pose>
         <collision name="nightstand_l_collision">
           <geometry><box><size>0.5 0.5 0.5</size></box></geometry>
         </collision>
@@ -580,7 +580,7 @@
         </visual>
       </link>
       <link name="nightstand_r">
-        <pose>-1.9 4.15 0.25 0 0 0</pose>
+        <pose>-2.7 6.0 0.25 0 0 0</pose>
         <collision name="nightstand_r_collision">
           <geometry><box><size>0.5 0.5 0.5</size></box></geometry>
         </collision>
@@ -593,7 +593,7 @@
         </visual>
       </link>
       <link name="wardrobe">
-        <pose>-4.52 2.45 1.05 0 0 0</pose>
+        <pose>-7.64 5.4 1.05 0 0 0</pose>
         <collision name="wardrobe_collision">
           <geometry><box><size>0.72 1.8 2.1</size></box></geometry>
         </collision>
@@ -606,7 +606,7 @@
         </visual>
       </link>
       <link name="desk_top">
-        <pose>3.6 4.05 0.38 0 0 0</pose>
+        <pose>4.7 5.25 0.38 0 0 0</pose>
         <collision name="desk_top_collision">
           <geometry><box><size>1.7 0.75 0.06</size></box></geometry>
         </collision>
@@ -619,7 +619,7 @@
         </visual>
       </link>
       <link name="desk_legs">
-        <pose>3.6 4.05 0.17 0 0 0</pose>
+        <pose>4.7 5.25 0.17 0 0 0</pose>
         <collision name="desk_legs_collision">
           <geometry><box><size>1.35 0.5 0.34</size></box></geometry>
         </collision>
@@ -632,7 +632,7 @@
         </visual>
       </link>
       <link name="desk_chair">
-        <pose>3.6 3.3 0.28 0 0 0</pose>
+        <pose>4.7 4.625 0.28 0 0 0</pose>
         <collision name="desk_chair_collision">
           <geometry><box><size>0.5 0.5 0.56</size></box></geometry>
         </collision>
@@ -645,7 +645,7 @@
         </visual>
       </link>
       <link name="bookshelf">
-        <pose>1.35 4.82 0.95 0 0 0</pose>
+        <pose>1.575 7.82 0.95 0 0 0</pose>
         <collision name="bookshelf_collision">
           <geometry><box><size>2.0 0.36 1.9</size></box></geometry>
         </collision>
@@ -658,7 +658,7 @@
         </visual>
       </link>
       <link name="plant_pot_study">
-        <pose>4.55 4.5 0.18 0 0 0</pose>
+        <pose>6.8 7.8 0.18 0 0 0</pose>
         <collision name="plant_pot_study_collision">
           <geometry><cylinder><radius>0.2</radius><length>0.36</length></cylinder></geometry>
         </collision>

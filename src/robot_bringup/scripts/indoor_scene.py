@@ -16,7 +16,7 @@ from pathlib import Path
 
 WALL_H = 2.2
 WALL_T = 0.2
-INNER = 5.0  # inner face of outer walls at +-5.0
+INNER = 8.0  # 16 m interior, with 2.4 m doorways and wide furniture aisles
 WALL_RGB = (0.82, 0.78, 0.72)
 WOOD = (0.55, 0.38, 0.22)
 DARK_WOOD = (0.42, 0.28, 0.16)
@@ -78,21 +78,20 @@ def outer_walls():
 def interior_walls():
     t = 0.15
     boxes = []
-    # Horizontal wall at y = 1.8 separating living room from bedroom/study.
-    y = 1.8
+    # Doorways span x=[-4.4, -2.0] and x=[3.8, 6.2], both 2.4 m wide.
+    y = 2.6
     boxes += [
-        wall("wall_y_left", -3.75, y, 2.70, t),
-        wall("wall_y_mid", 0.60, y, 4.00, t),
-        wall("wall_y_right", 4.35, y, 1.50, t),
+        wall("wall_y_left", -6.25, y, 3.70, t),
+        wall("wall_y_mid", 0.90, y, 5.80, t),
+        wall("wall_y_right", 7.15, y, 1.90, t),
     ]
-    # Vertical wall at x = 2.0 separating living room from kitchen.
+    # Kitchen doorway spans y=[-4.8, -2.4], also 2.4 m wide.
     x = 2.0
     boxes += [
-        wall("wall_x_south", x, -4.25, t, 1.70),
-        wall("wall_x_north", x, -0.30, t, 4.20),
+        wall("wall_x_south", x, -6.45, t, 3.30),
+        wall("wall_x_north", x, 0.10, t, 5.00),
     ]
-    # Bedroom / study divider.
-    boxes.append(wall("wall_divider", 0.5, 3.45, t, 3.30))
+    boxes.append(wall("wall_divider", 0.5, 5.30, t, 5.40))
     return boxes
 
 
@@ -104,61 +103,61 @@ def furniture():
         items.append(b)
 
     # Living room
-    add(box("rug_living", -2.2, -1.8, 0.015, 3.2, 2.4, 0.03, NAVY, map_=False))
-    add(box("sofa_seat", -3.2, -3.2, 0.22, 2.4, 1.0, 0.44, FABRIC))
-    add(box("sofa_back", -3.2, -3.62, 0.55, 2.4, 0.28, 0.85, FABRIC))
-    add(box("sofa_arm_l", -4.48, -3.2, 0.40, 0.22, 1.0, 0.55, FABRIC))
-    add(box("sofa_arm_r", -1.92, -3.2, 0.40, 0.22, 1.0, 0.55, FABRIC))
-    add(box("sofa_cushion_l", -3.68, -3.15, 0.50, 0.85, 0.85, 0.12, (0.42, 0.58, 0.72)))
-    add(box("sofa_cushion_r", -2.72, -3.15, 0.50, 0.85, 0.85, 0.12, (0.42, 0.58, 0.72)))
-    add(box("coffee_top", -3.2, -1.55, 0.40, 1.15, 0.62, 0.06, DARK_WOOD))
-    add(box("coffee_legs", -3.2, -1.55, 0.18, 0.95, 0.48, 0.32, DARK_WOOD))
-    add(box("tv_stand", -3.2, 0.70, 0.25, 1.8, 0.42, 0.50, DARK_WOOD))
-    add(box("tv_screen", -3.2, 0.74, 0.95, 1.45, 0.06, 0.82, BLACK))
-    add(cyl("plant_pot_living", -4.55, -4.45, 0.20, 0.22, 0.40, (0.55, 0.35, 0.25)))
-    add(box("plant_leaves_living", -4.55, -4.45, 0.72, 0.55, 0.55, 0.65, GREEN, map_=False))
+    add(box("rug_living", -5.0, -3.0, 0.015, 3.2, 2.4, 0.03, NAVY, map_=False))
+    add(box("sofa_seat", -5.0, -5.8, 0.22, 2.4, 1.0, 0.44, FABRIC))
+    add(box("sofa_back", -5.0, -6.22, 0.55, 2.4, 0.28, 0.85, FABRIC))
+    add(box("sofa_arm_l", -6.28, -5.8, 0.40, 0.22, 1.0, 0.55, FABRIC))
+    add(box("sofa_arm_r", -3.72, -5.8, 0.40, 0.22, 1.0, 0.55, FABRIC))
+    add(box("sofa_cushion_l", -5.48, -5.75, 0.50, 0.85, 0.85, 0.12, (0.42, 0.58, 0.72)))
+    add(box("sofa_cushion_r", -4.52, -5.75, 0.50, 0.85, 0.85, 0.12, (0.42, 0.58, 0.72)))
+    add(box("coffee_top", -5.0, -3.0, 0.40, 1.15, 0.62, 0.06, DARK_WOOD))
+    add(box("coffee_legs", -5.0, -3.0, 0.18, 0.95, 0.48, 0.32, DARK_WOOD))
+    add(box("tv_stand", -5.0, 0.70, 0.25, 1.8, 0.42, 0.50, DARK_WOOD))
+    add(box("tv_screen", -5.0, 0.74, 0.95, 1.45, 0.06, 0.82, BLACK))
+    add(cyl("plant_pot_living", -6.12, 0.70, 0.20, 0.22, 0.40, (0.55, 0.35, 0.25)))
+    add(box("plant_leaves_living", -6.12, 0.70, 0.72, 0.55, 0.55, 0.65, GREEN, map_=False))
     add(cyl("column", -1.5, -1.5, WALL_H / 2.0, 0.28, WALL_H, (0.62, 0.60, 0.58), ns="walls"))
 
     # Kitchen
-    add(box("kitchen_counter", 4.52, -1.8, 0.45, 0.90, 3.20, 0.90, COUNTER))
-    add(box("kitchen_top", 4.52, -1.8, 0.93, 0.96, 3.30, 0.06, (0.35, 0.35, 0.38)))
-    add(box("kitchen_upper", 4.78, -1.8, 1.70, 0.55, 2.60, 0.70, COUNTER))
-    add(box("fridge", 4.48, -4.35, 0.95, 0.85, 0.80, 1.90, STEEL))
-    add(box("stove", 4.52, -0.55, 0.99, 0.70, 0.58, 0.05, BLACK, map_=False))
-    add(box("island", 3.15, -1.05, 0.45, 1.10, 0.75, 0.90, DARK_WOOD))
-    add(box("island_top", 3.15, -1.05, 0.93, 1.20, 0.85, 0.06, (0.35, 0.35, 0.38)))
-    add(box("dining_top", 3.30, -3.60, 0.38, 1.50, 0.90, 0.07, WOOD))
-    add(box("dining_legs", 3.30, -3.60, 0.17, 1.15, 0.65, 0.34, DARK_WOOD))
-    for i, (cx, cy) in enumerate([(2.65, -3.60), (3.95, -3.60), (3.30, -4.25), (3.30, -2.95)]):
+    add(box("kitchen_counter", 7.52, -1.4, 0.45, 0.90, 2.60, 0.90, COUNTER))
+    add(box("kitchen_top", 7.52, -1.4, 0.93, 0.96, 2.70, 0.06, (0.35, 0.35, 0.38)))
+    add(box("kitchen_upper", 7.725, -1.4, 1.70, 0.55, 2.60, 0.70, COUNTER))
+    add(box("fridge", 7.55, 0.35, 0.95, 0.85, 0.80, 1.90, STEEL))
+    add(box("stove", 7.52, -0.55, 0.99, 0.70, 0.58, 0.05, BLACK, map_=False))
+    add(box("island", 4.50, -0.90, 0.45, 1.10, 0.75, 0.90, DARK_WOOD))
+    add(box("island_top", 4.50, -0.90, 0.93, 1.20, 0.85, 0.06, (0.35, 0.35, 0.38)))
+    add(box("dining_top", 5.00, -5.45, 0.38, 1.50, 0.90, 0.07, WOOD))
+    add(box("dining_legs", 5.00, -5.45, 0.17, 1.15, 0.65, 0.34, DARK_WOOD))
+    for i, (cx, cy) in enumerate([(4.04, -5.45), (5.96, -5.45), (5.00, -6.11), (5.00, -4.79)]):
         add(box(f"chair_{i}", cx, cy, 0.23, 0.42, 0.42, 0.46, (0.50, 0.36, 0.24)))
 
     # Bedroom
-    add(box("bed_frame", -3.2, 3.4, 0.20, 2.10, 1.80, 0.40, DARK_WOOD))
-    add(box("mattress", -3.2, 3.4, 0.49, 2.00, 1.70, 0.18, WHITE))
-    add(box("blanket", -3.2, 3.05, 0.58, 2.00, 1.05, 0.08, (0.45, 0.58, 0.72)))
-    add(box("pillow", -3.2, 4.02, 0.61, 1.45, 0.42, 0.12, WHITE))
-    add(box("headboard", -3.2, 4.42, 0.75, 2.10, 0.14, 0.90, DARK_WOOD))
-    add(box("nightstand_l", -4.50, 4.15, 0.25, 0.50, 0.50, 0.50, WOOD))
-    add(box("nightstand_r", -1.90, 4.15, 0.25, 0.50, 0.50, 0.50, WOOD))
-    add(box("wardrobe", -4.52, 2.45, 1.05, 0.72, 1.80, 2.10, WOOD))
-    add(box("rug_bed", -3.2, 2.25, 0.015, 2.4, 1.0, 0.03, (0.55, 0.48, 0.40), map_=False))
+    add(box("bed_frame", -4.0, 5.25, 0.20, 2.10, 1.80, 0.40, DARK_WOOD))
+    add(box("mattress", -4.0, 5.25, 0.49, 2.00, 1.70, 0.18, WHITE))
+    add(box("blanket", -4.0, 4.90, 0.58, 2.00, 1.05, 0.08, (0.45, 0.58, 0.72)))
+    add(box("pillow", -4.0, 5.87, 0.61, 1.45, 0.42, 0.12, WHITE))
+    add(box("headboard", -4.0, 6.27, 0.75, 2.10, 0.14, 0.90, DARK_WOOD))
+    add(box("nightstand_l", -5.30, 6.00, 0.25, 0.50, 0.50, 0.50, WOOD))
+    add(box("nightstand_r", -2.70, 6.00, 0.25, 0.50, 0.50, 0.50, WOOD))
+    add(box("wardrobe", -7.64, 5.40, 1.05, 0.72, 1.80, 2.10, WOOD))
+    add(box("rug_bed", -4.0, 4.10, 0.015, 2.4, 1.0, 0.03, (0.55, 0.48, 0.40), map_=False))
 
     # Study
-    add(box("desk_top", 3.60, 4.05, 0.38, 1.70, 0.75, 0.06, WOOD))
-    add(box("desk_legs", 3.60, 4.05, 0.17, 1.35, 0.50, 0.34, DARK_WOOD))
-    add(box("desk_chair", 3.60, 3.30, 0.28, 0.50, 0.50, 0.56, (0.35, 0.38, 0.42)))
-    add(box("bookshelf", 1.35, 4.82, 0.95, 2.00, 0.36, 1.90, DARK_WOOD))
-    add(box("books_a", 1.0, 4.82, 1.35, 0.55, 0.28, 0.45, (0.72, 0.35, 0.30), map_=False))
-    add(box("books_b", 1.65, 4.82, 1.35, 0.45, 0.28, 0.40, (0.30, 0.48, 0.66), map_=False))
-    add(box("books_c", 2.15, 4.82, 0.55, 0.40, 0.28, 0.35, (0.85, 0.68, 0.30), map_=False))
-    add(cyl("plant_pot_study", 4.55, 4.50, 0.18, 0.20, 0.36, (0.55, 0.35, 0.25)))
-    add(box("plant_leaves_study", 4.55, 4.50, 0.65, 0.50, 0.50, 0.55, GREEN, map_=False))
+    add(box("desk_top", 4.70, 5.25, 0.38, 1.70, 0.75, 0.06, WOOD))
+    add(box("desk_legs", 4.70, 5.25, 0.17, 1.35, 0.50, 0.34, DARK_WOOD))
+    add(box("desk_chair", 4.70, 4.625, 0.28, 0.50, 0.50, 0.56, (0.35, 0.38, 0.42)))
+    add(box("bookshelf", 1.575, 7.82, 0.95, 2.00, 0.36, 1.90, DARK_WOOD))
+    add(box("books_a", 1.225, 7.82, 1.35, 0.55, 0.28, 0.45, (0.72, 0.35, 0.30), map_=False))
+    add(box("books_b", 1.875, 7.82, 1.35, 0.45, 0.28, 0.40, (0.30, 0.48, 0.66), map_=False))
+    add(box("books_c", 2.375, 7.82, 0.55, 0.40, 0.28, 0.35, (0.85, 0.68, 0.30), map_=False))
+    add(cyl("plant_pot_study", 6.80, 7.80, 0.18, 0.20, 0.36, (0.55, 0.35, 0.25)))
+    add(box("plant_leaves_study", 6.80, 7.80, 0.65, 0.50, 0.50, 0.55, GREEN, map_=False))
 
     # Window panes (visual only)
-    add(box("window_s1", -2.5, -4.92, 1.30, 1.60, 0.06, 1.00, (0.55, 0.75, 0.90), ns="windows", map_=False))
-    add(box("window_s2", 0.8, -4.92, 1.30, 1.60, 0.06, 1.00, (0.55, 0.75, 0.90), ns="windows", map_=False))
-    add(box("window_w", -4.92, 0.2, 1.30, 0.06, 1.60, 1.00, (0.55, 0.75, 0.90), ns="windows", map_=False))
-    add(box("window_e", 4.92, 2.8, 1.30, 0.06, 1.60, 1.00, (0.55, 0.75, 0.90), ns="windows", map_=False))
+    add(box("window_s1", -4.0, -7.92, 1.30, 1.60, 0.06, 1.00, (0.55, 0.75, 0.90), ns="windows", map_=False))
+    add(box("window_s2", 1.0, -7.92, 1.30, 1.60, 0.06, 1.00, (0.55, 0.75, 0.90), ns="windows", map_=False))
+    add(box("window_w", -7.92, 0.2, 1.30, 0.06, 1.60, 1.00, (0.55, 0.75, 0.90), ns="windows", map_=False))
+    add(box("window_e", 7.92, 4.8, 1.30, 0.06, 1.60, 1.00, (0.55, 0.75, 0.90), ns="windows", map_=False))
     return items
 
 
@@ -429,7 +428,7 @@ def main() -> None:
             "image: demo_map.pgm\n"
             "mode: trinary\n"
             "resolution: 0.05\n"
-            "origin: [-5.2, -5.2, 0.0]\n"
+            f"origin: [{-INNER - WALL_T:.2f}, {-INNER - WALL_T:.2f}, 0.0]\n"
             "negate: 0\n"
             "occupied_thresh: 0.65\n"
             "free_thresh: 0.25\n",

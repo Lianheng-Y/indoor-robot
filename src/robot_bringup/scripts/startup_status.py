@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print a one-shot startup summary for Gazebo / Nav2 / MuJoCo, then exit."""
+"""Print a one-shot startup summary for the enabled simulation components."""
 
 import time
 
@@ -8,7 +8,7 @@ from rclpy.node import Node
 from rclpy.parameter import Parameter
 from rclpy.qos import QoSProfile, DurabilityPolicy, ReliabilityPolicy
 from lifecycle_msgs.srv import GetState
-from nav_msgs.msg import Odometry
+from nav_msgs.msg import OccupancyGrid, Odometry
 
 
 def _has_node(node, keyword: str) -> bool:
@@ -24,25 +24,28 @@ def _wait_summary(node: Node, timeout: float) -> dict:
         reliability=ReliabilityPolicy.BEST_EFFORT,
         durability=DurabilityPolicy.VOLATILE,
     )
-    box = {"odom": False}
+    state = {"gz": False, "nav2": False, "task": False}
+    if node.declare_parameter("mujoco", True).value:
+        state["mujoco"] = False
+    if node.declare_parameter("mapping", False).value:
+        state["slam"] = False
+
+        def on_map(msg: OccupancyGrid) -> None:
+            state["slam"] = any(cell >= 0 for cell in msg.data)
+
+        map_qos = QoSProfile(depth=1, durability=DurabilityPolicy.TRANSIENT_LOCAL)
+        node.create_subscription(OccupancyGrid, "map", on_map, map_qos)
+
     node.create_subscription(
-        Odometry, "odom", lambda _msg: box.__setitem__("odom", True), odom_qos
+        Odometry, "odom", lambda _msg: state.__setitem__("gz", True), odom_qos
     )
     bt_cli = node.create_client(GetState, "bt_navigator/get_state")
 
-    state = {
-        "gz": False,
-        "nav2": False,
-        "mujoco": False,
-        "task": False,
-    }
     nav_future = None
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         rclpy.spin_once(node, timeout_sec=0.2)
-        if not state["gz"] and box["odom"]:
-            state["gz"] = True
-        if not state["mujoco"] and _has_node(node, "mujoco_viewer"):
+        if "mujoco" in state and not state["mujoco"] and _has_node(node, "mujoco_viewer"):
             state["mujoco"] = True
         if not state["task"] and _has_node(node, "task_manager"):
             state["task"] = True
@@ -95,7 +98,10 @@ def main() -> None:
     print("========== 启动状态 ==========")
     print(f"Gazebo 仿真 : {mark(state['gz'])}")
     print(f"Nav2 导航   : {mark(state['nav2'])}")
-    print(f"MuJoCo 可视化: {mark(state['mujoco'])}")
+    if "slam" in state:
+        print(f"SLAM 建图   : {mark(state['slam'])}")
+    if "mujoco" in state:
+        print(f"MuJoCo 可视化: {mark(state['mujoco'])}")
     print(f"任务管理     : {mark(state['task'])}")
     if not state["nav2"]:
         print("             bt_navigator 未 active，导航目标会被拒")

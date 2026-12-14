@@ -1,4 +1,6 @@
+import os
 from pathlib import Path
+from shutil import which
 
 from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
@@ -10,7 +12,13 @@ from launch.actions import (
 )
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
-from launch.substitutions import Command, LaunchConfiguration, PythonExpression
+from launch.substitutions import (
+    AndSubstitution,
+    Command,
+    IfElseSubstitution,
+    LaunchConfiguration,
+    PythonExpression,
+)
 from launch_ros.actions import Node
 from launch_ros.parameter_descriptions import ParameterValue
 
@@ -24,11 +32,23 @@ except ModuleNotFoundError:
 def generate_launch_description():
     bringup_share = Path(get_package_share_directory("robot_bringup"))
     description_share = Path(get_package_share_directory("robot_description"))
+    slam_share = Path(get_package_share_directory("robot_slam"))
     nav2_share = Path(get_package_share_directory("nav2_bringup"))
     gz_share = Path(get_package_share_directory("ros_gz_sim"))
 
     use_sim_time = LaunchConfiguration("use_sim_time")
     auto_start = LaunchConfiguration("auto_start")
+    mapping = LaunchConfiguration("mapping")
+    static_localization = IfElseSubstitution(mapping, "False", "True")
+    nav2_launch = str(nav2_share / "launch" / "bringup_launch.py")
+    use_composition = "True"
+    if os.environ.get("ROS_DISTRO") == "humble":
+        # Humble bringup always starts localization when its own SLAM is off.
+        nav2_launch = IfElseSubstitution(
+            mapping, str(nav2_share / "launch" / "navigation_launch.py"), nav2_launch
+        )
+        use_composition = static_localization
+    terminal = ["xdg-terminal-exec", "--"] if which("xdg-terminal-exec") else ["xterm", "-e"]
     parameters = str(bringup_share / "config" / "robot.yaml")
     xacro_path = description_share / "urdf" / "robot.xacro"
 
@@ -67,6 +87,7 @@ def generate_launch_description():
                 description="Use the Gazebo clock",
             ),
             DeclareLaunchArgument("auto_start", default_value="false"),
+            DeclareLaunchArgument("mapping", default_value="false"),
             DeclareLaunchArgument("mujoco", default_value="true"),
             DeclareLaunchArgument("rviz", default_value="false"),
             DeclareLaunchArgument("autostart", default_value="true"),
@@ -148,20 +169,28 @@ def generate_launch_description():
                 remappings=[("navigate_to_pose", "navigate_to_pose_robot")],
                 output="log",
             ),
-            # --- Nav2 ---
+            # --- SLAM and Nav2 ---
             IncludeLaunchDescription(
                 PythonLaunchDescriptionSource(
-                    str(nav2_share / "launch" / "bringup_launch.py")
+                    str(slam_share / "launch" / "online_async_launch.py")
                 ),
+                launch_arguments={"use_sim_time": use_sim_time}.items(),
+                condition=IfCondition(mapping),
+            ),
+            IncludeLaunchDescription(
+                PythonLaunchDescriptionSource(nav2_launch),
                 launch_arguments={
                     "map": LaunchConfiguration("map"),
                     "use_sim_time": use_sim_time,
+                    "slam": "False",
+                    "use_localization": static_localization,
+                    "serve_static_map": static_localization,
                     "params_file": LaunchConfiguration("params_file"),
                     "autostart": LaunchConfiguration("autostart"),
                     "log_level": "error",
                     "use_keepout_zones": "False",
                     "use_speed_zones": "False",
-                    "use_composition": "True",
+                    "use_composition": use_composition,
                 }.items(),
             ),
             Node(
@@ -194,19 +223,22 @@ def generate_launch_description():
                 name="indoor_scene",
                 parameters=[sim_time_param],
                 output="log",
-                condition=IfCondition(LaunchConfiguration("rviz")),
+                condition=IfCondition(AndSubstitution(LaunchConfiguration("rviz"), static_localization)),
             ),
             Node(
                 package="rviz2",
                 executable="rviz2",
                 name="rviz2",
-                arguments=["-d", str(bringup_share / "config" / "rviz" / "default.rviz")],
+                arguments=[
+                    "-d", str(bringup_share / "config" / "rviz" / "default.rviz"),
+                    "-f", IfElseSubstitution(mapping, "map", "odom"),
+                ],
                 parameters=[sim_time_param],
                 output="log",
                 condition=IfCondition(LaunchConfiguration("rviz")),
             ),
             ExecuteProcess(
-                cmd=["xterm", "-e", "ros2", "run", "robot_bringup", "wasd_teleop"],
+                cmd=[*terminal, "ros2", "run", "robot_bringup", "wasd_teleop.py"],
                 condition=IfCondition(LaunchConfiguration("teleop")),
                 output="screen",
             ),
@@ -217,6 +249,8 @@ def generate_launch_description():
                 parameters=[
                     {
                         "use_sim_time": ParameterValue(use_sim_time, value_type=bool),
+                        "mapping": ParameterValue(mapping, value_type=bool),
+                        "mujoco": ParameterValue(LaunchConfiguration("mujoco"), value_type=bool),
                         "status_timeout": 40.0,
                     }
                 ],

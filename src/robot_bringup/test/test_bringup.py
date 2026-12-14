@@ -1,7 +1,11 @@
 import importlib.util
+import math
+from collections import deque
 import pathlib
+import runpy
 import tempfile
 import unittest
+from unittest.mock import patch
 import xml.etree.ElementTree as ET
 
 import yaml
@@ -114,9 +118,109 @@ class BringupIntegrationTest(unittest.TestCase):
                 return pixels[row * width + column]
 
             self.assertEqual(magic, "P2")
-            self.assertEqual((width, height), (208, 208))
-            self.assertEqual(pixel_at(-3.2, 4.4), 0)
-            self.assertEqual(pixel_at(-3.2, -4.4), 254)
+            self.assertEqual((width, height), (328, 328))
+            self.assertEqual(pixel_at(-4.0, 6.27), 0)
+            self.assertEqual(pixel_at(-4.0, -6.9), 254)
+
+    def test_saved_scene_assets_match_generator(self):
+        scene = load_indoor_scene()
+        assets = [
+            (scene.write_sdf, "src/robot_description/worlds/indoor_world.sdf"),
+            (scene.write_mjcf, "src/robot_description/worlds/indoor_world.xml"),
+            (scene.write_map, "src/robot_bringup/maps/demo_map.pgm"),
+        ]
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            for generate, relative_path in assets:
+                with self.subTest(asset=relative_path):
+                    saved = ROOT / relative_path
+                    generated = pathlib.Path(temporary_directory) / saved.name
+                    generate(generated)
+                    self.assertEqual(generated.read_bytes(), saved.read_bytes())
+
+    def test_wide_doorways_and_furniture_routes_allow_turning(self):
+        scene = load_indoor_scene()
+        obstacles = [b for b in scene.scene_boxes() if b.get("map", True)]
+
+        def clearance(x, y):
+            distances = []
+            for b in obstacles:
+                dx = abs(x - b["pos"][0])
+                dy = abs(y - b["pos"][1])
+                if b["shape"] == "box":
+                    distances.append(math.hypot(
+                        max(0.0, dx - b["size"][0] / 2),
+                        max(0.0, dy - b["size"][1] / 2)))
+                else:
+                    distances.append(max(0.0, math.hypot(dx, dy) - b["size"][0]))
+            return min(distances)
+
+        # Conservative 0.60 x 0.50 m envelope plus 0.36 m clearance.
+        turning_radius = math.hypot(0.30, 0.25) + 0.36
+        self.assertLess(turning_radius, 0.76)
+        doors = [(-3.2, 2.6), (5.0, 2.6), (2.0, -3.6)]
+        for x, y in doors:
+            with self.subTest(door=(x, y)):
+                self.assertAlmostEqual(clearance(x, y), 1.2)
+
+        # These closed routes cover both sides of the furniture and all doors.
+        routes = [
+            [(0, 0), (0, -7.15), (-7.15, -7.15), (-7.15, 1.7), (0, 1.7), (0, 0)],
+            [(-7.15, -4.3), (0, -4.3)],
+            [(-7.15, -1.2), (-2.6, -1.2), (-2.6, 1.7)],
+            [(0, -3.6), (2, -3.6), (3, -3.6), (3, -7.15), (7.1, -7.15),
+             (7.1, -3.6), (3, -3.6), (3, 1.6), (6, 1.6), (6, -3.6)],
+            [(-3.2, 1.7), (-3.2, 3.5), (-6.4, 3.5), (-6.4, 7.15),
+             (-1.4, 7.15), (-1.4, 3.5), (-3.2, 3.5)],
+            [(5, 1.6), (5, 3.5), (1.6, 3.5), (1.6, 6.8), (7.1, 6.8),
+             (7.1, 3.5), (5, 3.5)],
+        ]
+        for route in routes:
+            for start, end in zip(route, route[1:]):
+                steps = math.ceil(math.dist(start, end) / 0.05)
+                for i in range(steps + 1):
+                    x = start[0] + (end[0] - start[0]) * i / steps
+                    y = start[1] + (end[1] - start[1]) * i / steps
+                    with self.subTest(position=(x, y)):
+                        self.assertGreaterEqual(clearance(x, y), turning_radius)
+
+    def test_generated_map_has_connected_turning_space_in_all_rooms(self):
+        # Inflate the actual saved PGM by 0.75 m, including raster rounding.
+        path = ROOT / "src/robot_bringup/maps/demo_map.pgm"
+        tokens = []
+        for line in path.read_text().splitlines():
+            tokens.extend(line.split("#", 1)[0].split())
+        width, height = map(int, tokens[1:3])
+        pixels = list(map(int, tokens[4:]))
+        config = yaml.safe_load(path.with_suffix(".yaml").read_text())
+        resolution = config["resolution"]
+        radius = math.ceil(0.75 / resolution)
+        offsets = [(dx, dy) for dx in range(-radius, radius + 1)
+                   for dy in range(-radius, radius + 1)
+                   if dx * dx + dy * dy <= radius * radius]
+        blocked = set()
+        for row in range(height):
+            for column in range(width):
+                if pixels[row * width + column] == 0:
+                    blocked.update((column + dx, row + dy) for dx, dy in offsets)
+
+        def cell(x, y):
+            return (int((x - config["origin"][0]) / resolution),
+                    height - 1 - int((y - config["origin"][1]) / resolution))
+
+        visited = {cell(0, 0)}
+        queue = deque(visited)
+        while queue:
+            x, y = queue.popleft()
+            for nx, ny in ((x-1, y), (x+1, y), (x, y-1), (x, y+1)):
+                if (0 <= nx < width and 0 <= ny < height and
+                        (nx, ny) not in blocked and (nx, ny) not in visited):
+                    visited.add((nx, ny))
+                    queue.append((nx, ny))
+        for point in [(-3.2, 2.6), (5, 2.6), (2, -3.6), (-6.4, 6.8),
+                      (-1.4, 6.8), (1.6, 6.8), (7.1, 6.8), (-7.15, -7.15),
+                      (7.1, -7.15), (6, -1), (3, -1)]:
+            with self.subTest(point=point):
+                self.assertTrue(cell(*point) in visited, f"unreachable turning space at {point}")
 
     def test_indoor_scene_generates_mjcf(self):
         scene = load_indoor_scene()
@@ -169,6 +273,47 @@ class BringupIntegrationTest(unittest.TestCase):
         launch = (ROOT / "src/robot_bringup/launch/robot.launch.py").read_text()
         self.assertIn('"use_keepout_zones": "False"', launch)
         self.assertIn('"use_speed_zones": "False"', launch)
+
+    def test_slam_mode_uses_robot_slam_and_disables_static_localization(self):
+        from launch import LaunchContext
+        from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+        from launch.conditions import IfCondition
+
+        context = LaunchContext()
+        with patch(
+            "ament_index_python.packages.get_package_share_directory",
+            side_effect=lambda pkg: str(ROOT / "src" / pkg),
+        ):
+            launch = runpy.run_path(str(ROOT / "src/robot_bringup/launch/robot.launch.py"))
+            actions = launch["generate_launch_description"]().entities
+            includes = [a for a in actions if isinstance(a, IncludeLaunchDescription)]
+            slam = next(a for a in includes if a.condition is not None)
+            source = slam.launch_description_source
+            source.get_launch_description(context)
+            self.assertTrue(source.location.endswith("robot_slam/launch/online_async_launch.py"))
+        for action in actions:
+            if isinstance(action, DeclareLaunchArgument) and action.name == "mapping":
+                action.execute(context)
+        self.assertEqual(context.launch_configurations["mapping"], "false")
+        nav = next(dict(a.launch_arguments) for a in includes if "slam" in dict(a.launch_arguments))
+        for value in ("true", "True", "1", "false", "False", "0"):
+            with self.subTest(mapping=value):
+                context.launch_configurations["mapping"] = value
+                mapping = slam.condition.evaluate(context)
+                self.assertEqual(mapping, value.lower() in ("true", "1"))
+                self.assertFalse(IfCondition(nav["slam"]).evaluate(context))
+                for key in ("use_localization", "serve_static_map"):
+                    self.assertEqual(IfCondition(nav[key]).evaluate(context), not mapping)
+
+    def test_slam_config_matches_gazebo(self):
+        slam_config = yaml.safe_load(
+            (ROOT / "src/robot_slam/config/mapper_params_online_async.yaml").read_text()
+        )["slam_toolbox"]["ros__parameters"]
+        self.assertEqual(slam_config["scan_topic"], "/scan")
+        self.assertEqual(slam_config["mode"], "mapping")
+        self.assertEqual(slam_config["map_frame"], "map")
+        self.assertEqual(slam_config["odom_frame"], "odom")
+        self.assertEqual(slam_config["base_frame"], "base_footprint")
 
     def test_nav2_pose_bridge_uses_rclpy_action_client_api(self):
         bridge = (ROOT / "src/robot_bringup/scripts/nav2_pose_bridge.py").read_text()
