@@ -2,7 +2,7 @@
 """Game-style WASD keyboard teleop for the differential base.
 
 Run in a real terminal (needs a TTY):
-    ros2 run robot_bringup wasd_teleop
+    ros2 run robot_bringup wasd_teleop.py
 """
 
 import os

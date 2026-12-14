@@ -544,7 +544,7 @@ class MujocoViewer(Node):
         with mj_viewer.launch_passive(self.model, self.data) as viewer:
             with viewer.lock():
                 viewer.cam.lookat[:] = [0.0, 0.0, 0.4]
-                viewer.cam.distance = 11.0
+                viewer.cam.distance = 18.0
                 viewer.cam.azimuth = 45.0
                 viewer.cam.elevation = -40.0
             while viewer.is_running():

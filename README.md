@@ -25,11 +25,24 @@ rosdep install --from-paths src --ignore-src -r -y
 ```bash
 source /opt/ros/lyrical/setup.bash
 source ~/文档/indoor-robot/install/setup.bash
+export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 ```
 
-第一行换成实际安装的发行版（例如 Humble）。否则 `ros2 action send_goal` 会报 `The passed action type is invalid`。不想每次手敲可以把这两行加进 `~/.bashrc`。
+第一行换成实际安装的发行版（例如 Humble）。请保持新终端与 `build.sh` 的 ROS 发现范围一致。
 
 ## 地图与参数
+
+默认室内场景为 16 × 16 m，保留客厅、厨房、卧室和书房。三个房门的净宽均为 2.4 m，家具周围的主要通行路线按机器人中心距障碍至少 0.75 m 检查，给车身和车轮转动留出余量。家具之间用于摆放的细小缝隙不作为通行路线。
+
+场景源文件为 `src/robot_bringup/scripts/indoor_scene.py`，Gazebo、MuJoCo、RViz 环境和默认静态地图使用同一套几何数据。修改布局后可在项目根目录重新生成文件。
+
+```bash
+python3 src/robot_bringup/scripts/indoor_scene.py --write-sdf
+python3 src/robot_bringup/scripts/indoor_scene.py --write-mjcf
+python3 src/robot_bringup/scripts/indoor_scene.py --write-map
+```
+
+布局变更后需重启仿真。以前保存的 SLAM 地图对应旧场景，需要重新建图，或使用本次生成的默认静态地图。
 
 Nav2 默认使用示例地图 `src/robot_bringup/maps/demo_map.yaml`。切换地图：
 
@@ -45,8 +58,40 @@ Nav2 默认使用示例地图 `src/robot_bringup/maps/demo_map.yaml`。切换地
 | `gz_gui` | `false` | 是否打开 Gazebo 窗口 |
 | `rviz` | `false` | 是否启动 RViz |
 | `auto_start` | `false` | 启动后自动开始三点巡航 |
-| `teleop` | `false` | 用 xterm 拉起 WASD 遥控 |
+| `mapping` | `false` | 启用在线 SLAM 建图模式 |
+| `teleop` | `false` | 用 `xdg-terminal-exec` 或 `xterm` 拉起 WASD 遥控 |
 | `map` | 示例地图 | Nav2 静态地图 |
+
+## 在线 SLAM 建图
+
+`mapping:=true` 启动 `robot_slam` 中的异步 `slam_toolbox`，关闭 AMCL 和静态地图服务。建图使用 `/scan` 和里程计提供的 `odom → base_footprint` 变换，由 `slam_toolbox` 发布 `/map` 和 `map → odom`。仿真 IMU 尚未参与状态估计。
+
+在桌面环境中可以同时启动 RViz 和键盘遥控。
+
+```bash
+./build.sh mapping:=true rviz:=true teleop:=true mujoco:=false
+```
+
+也可以不打开图形窗口，分别在两个终端执行以下命令。新终端先按上文加载环境。
+
+```bash
+# 终端 1
+./build.sh mapping:=true mujoco:=false
+# 终端 2
+ros2 run robot_bringup wasd_teleop.py
+```
+
+看到启动摘要中的 `SLAM 建图` 显示成功后，用 WASD 缓慢探索房间。手动遥控期间不要同时发送导航任务。按空格停车，保持建图进程运行，在另一个已加载环境的终端保存地图。
+
+```bash
+ros2 run nav2_map_server map_saver_cli -f ~/indoor_map
+```
+
+确认生成 `~/indoor_map.yaml` 和 `~/indoor_map.pgm` 后，先用 Ctrl+C 退出遥控和建图，再加载保存的地图进行 AMCL 定位。两个地图文件需保存在同一目录。
+
+```bash
+./build.sh map:="$HOME/indoor_map.yaml" rviz:=true mujoco:=false
+```
 
 ## 导航与任务
 
@@ -88,7 +133,7 @@ ros2 topic echo /task_status
 - MuJoCo 默认开启，关闭时传入 `mujoco:=false`。
 - Gazebo 默认无 GUI，传入 `gz_gui:=true` 可打开 Gazebo 窗口。
 - RViz 默认关闭，传入 `rviz:=true` 启动；也可单独运行 `rviz2 -d src/robot_bringup/config/rviz/default.rviz`。
-- 键盘遥控默认关闭。Nav2 占用 `/cmd_vel`，手动遥控会和导航抢速度命令，仅在停掉导航或调试时使用。传入 `teleop:=true` 会通过 xterm 启动；也可另开终端运行 `ros2 run robot_bringup wasd_teleop`。按住 WASD 或方向键移动，松开后约 0.5 秒自动停车，空格急停，Shift 加速。
+- 键盘遥控默认关闭。Nav2 和遥控共用 `/cmd_vel`，遥控前请先停止导航任务。传入 `teleop:=true` 会打开遥控终端，也可另开终端运行 `ros2 run robot_bringup wasd_teleop.py`。按住 WASD 或方向键移动，松开后约 0.5 秒自动停车，空格急停，Shift 加速。
 
 ## 常用接口
 
@@ -124,6 +169,7 @@ ros2 topic hz /odom
 
 - `src/robot_bringup/config/robot.yaml`：底盘、点控制器和任务参数。
 - `src/robot_bringup/config/nav2_params.yaml`：Nav2、代价地图和速度链参数。
+- `src/robot_slam/config/mapper_params_online_async.yaml` 配置激光范围、地图分辨率和建图更新阈值。
 - `src/robot_bringup/config/ros2_control.yaml`：控制器管理器和差速控制器参数。
 - `src/robot_description/urdf/`：机器人 Xacro、传感器和 Gazebo 插件。
 - `src/robot_description/worlds/`：Gazebo 与 MuJoCo 场景。
