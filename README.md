@@ -83,6 +83,8 @@ ros2 topic echo /task_status
 
 ## 可视化与遥控
 
+- Gazebo 底盘接收 `/cmd_vel_safe`。Nav2 与手动控制发布的 `/cmd_vel` 经激光和本地代价地图安全检查。前进或倒退方向的激光距离小于等于 0.32 m、代价地图中机器人前后 0.32 m 范围内有障碍时，底盘会停车；近距离有障碍时也会拦截原地转向。激光数据超时会阻止底盘移动。参数位于 `src/robot_bringup/config/robot.yaml` 的 `velocity_safety` 下。
+- RViz 与 MuJoCo 根据 Gazebo 的位姿显示机器人。激光停障会在墙前留出距离，MuJoCo 当前使用跟随里程计的被动显示模式。
 - MuJoCo 默认开启，关闭时传入 `mujoco:=false`。
 - Gazebo 默认无 GUI，传入 `gz_gui:=true` 可打开 Gazebo 窗口。
 - RViz 默认关闭，传入 `rviz:=true` 启动；也可单独运行 `rviz2 -d src/robot_bringup/config/rviz/default.rviz`。
@@ -98,6 +100,7 @@ ros2 topic echo /task_status
 | `/task_command` | `std_msgs/msg/String` | 任务命令 |
 | `/task_status` | `std_msgs/msg/String` | 当前任务状态 |
 | `/cmd_vel` | `geometry_msgs/msg/Twist` | 底盘速度命令 |
+| `/cmd_vel_safe` | `geometry_msgs/msg/Twist` | 激光安全节点输出，供 Gazebo 差速驱动使用 |
 | `/odom` | `nav_msgs/msg/Odometry` | 里程计 |
 | `/scan` | `sensor_msgs/msg/LaserScan` | Nav2 障碍物扫描输入 |
 

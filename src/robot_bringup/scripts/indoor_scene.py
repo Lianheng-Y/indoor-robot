@@ -266,7 +266,7 @@ def write_sdf(path: Path) -> None:
 
 
 def write_map(path: Path, res: float = 0.05) -> None:
-    half = INNER + WALL_T + 0.1
+    half = INNER + WALL_T
     n = int(round(2.0 * half / res))
     grid = [0] * (n * n)
     # Free space inside the apartment.
@@ -304,7 +304,7 @@ def write_map(path: Path, res: float = 0.05) -> None:
                         continue
                 grid[j * n + i] = 0
     lines = [f"P2", f"# indoor apartment {2*half} m x {2*half} m", f"{n} {n}", "255"]
-    for j in range(n):
+    for j in reversed(range(n)):
         lines.append(" ".join(str(v) for v in grid[j * n:(j + 1) * n]))
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
     print(f"wrote {path} ({n}x{n})")

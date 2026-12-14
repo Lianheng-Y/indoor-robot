@@ -13,6 +13,8 @@ velocity_safety:
     max_angular_speed: 1.5
     command_timeout: 0.5
     publish_rate: 50.0
+    scan_timeout: 0.5
+    stop_distance: 0.32
 
 point_controller:
   ros__parameters:
