@@ -114,7 +114,7 @@ def generate_launch_description():
                 name="ros_gz_bridge",
                 arguments=[
                     "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock",
-                    "/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist",
+                    "/cmd_vel_safe@geometry_msgs/msg/Twist]gz.msgs.Twist",
                     "/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry",
                     "/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan",
                     "/imu@sensor_msgs/msg/Imu[gz.msgs.IMU",
@@ -122,6 +122,13 @@ def generate_launch_description():
                     "/joint_states@sensor_msgs/msg/JointState[gz.msgs.Model",
                 ],
                 parameters=[sim_time_param],
+                output="log",
+            ),
+            Node(
+                package="robot_base_driver",
+                executable="velocity_safety_node",
+                name="velocity_safety",
+                parameters=[parameters],
                 output="log",
             ),
             # --- robot description ---

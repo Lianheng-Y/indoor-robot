@@ -1,5 +1,6 @@
 import importlib.util
 import pathlib
+import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -36,6 +37,16 @@ class BringupIntegrationTest(unittest.TestCase):
             "following_server",
         ):
             self.assertFalse(config[node]["ros__parameters"]["enable_stamped_cmd_vel"])
+
+    def test_local_costmap_uses_static_map_and_passable_inflation(self):
+        config = yaml.safe_load(
+            (ROOT / "src/robot_bringup/config/nav2_params.yaml").read_text()
+        )
+        local = config["local_costmap"]["local_costmap"]["ros__parameters"]
+        global_costmap = config["global_costmap"]["global_costmap"]["ros__parameters"]
+        self.assertIn("static_layer", local["plugins"])
+        self.assertLessEqual(local["inflation_layer"]["inflation_radius"], 0.25)
+        self.assertLessEqual(global_costmap["inflation_layer"]["inflation_radius"], 0.25)
 
     def test_tf_tree_has_one_parent_per_child(self):
         root = ET.parse(ROOT / "src/robot_description/urdf/robot.urdf").getroot()
@@ -78,6 +89,35 @@ class BringupIntegrationTest(unittest.TestCase):
         yaml_map = yaml.safe_load((ROOT / "src/robot_bringup/maps/demo_map.yaml").read_text())
         self.assertAlmostEqual(yaml_map["resolution"], 0.05)
 
+    def test_generated_map_matches_scene_y_coordinates_and_origin(self):
+        scene = load_indoor_scene()
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            path = pathlib.Path(temporary_directory) / "map.pgm"
+            scene.write_map(path)
+
+            tokens = []
+            for line in path.read_text().splitlines():
+                tokens.extend(line.split("#", 1)[0].split())
+            magic, width, height, _, *pixels = tokens
+            width = int(width)
+            height = int(height)
+            pixels = [int(pixel) for pixel in pixels]
+            map_config = yaml.safe_load(
+                (ROOT / "src/robot_bringup/maps/demo_map.yaml").read_text()
+            )
+            origin_x, origin_y, _ = map_config["origin"]
+            resolution = map_config["resolution"]
+
+            def pixel_at(x, y):
+                column = int((x - origin_x) / resolution)
+                row = int((origin_y + height * resolution - y) / resolution)
+                return pixels[row * width + column]
+
+            self.assertEqual(magic, "P2")
+            self.assertEqual((width, height), (208, 208))
+            self.assertEqual(pixel_at(-3.2, 4.4), 0)
+            self.assertEqual(pixel_at(-3.2, -4.4), 254)
+
     def test_indoor_scene_generates_mjcf(self):
         scene = load_indoor_scene()
         xml = (ROOT / "src/robot_description/worlds/indoor_world.xml").read_text()
@@ -111,7 +151,19 @@ class BringupIntegrationTest(unittest.TestCase):
         # light / nav / real backends are not launched anymore.
         self.assertNotIn("base_driver_node", launch)
         self.assertNotIn("point_controller_node", launch)
-        self.assertNotIn("velocity_safety_node", launch)
+        self.assertIn("velocity_safety_node", launch)
+
+    def test_gazebo_commands_pass_through_laser_safety(self):
+        launch = (ROOT / "src/robot_bringup/launch/robot.launch.py").read_text()
+        self.assertIn('executable="velocity_safety_node"', launch)
+        self.assertIn('"/cmd_vel_safe@geometry_msgs/msg/Twist]gz.msgs.Twist"', launch)
+        self.assertNotIn('"/cmd_vel@geometry_msgs/msg/Twist]gz.msgs.Twist"', launch)
+        gazebo_drive = (ROOT / "src/robot_description/urdf/gazebo.xacro").read_text()
+        self.assertIn("<topic>/cmd_vel_safe</topic>", gazebo_drive)
+        safety = yaml.safe_load((ROOT / "src/robot_bringup/config/robot.yaml").read_text())
+        safety_params = safety["velocity_safety"]["ros__parameters"]
+        self.assertEqual(safety_params["stop_distance"], 0.32)
+        self.assertEqual(safety_params["scan_timeout"], 0.5)
 
     def test_nav2_launch_disables_unconfigured_costmap_filters(self):
         launch = (ROOT / "src/robot_bringup/launch/robot.launch.py").read_text()

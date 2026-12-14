@@ -53,7 +53,7 @@
         <right_joint>${right_joint}</right_joint>
         <wheel_separation>${wheel_separation}</wheel_separation>
         <wheel_radius>${wheel_radius}</wheel_radius>
-        <topic>/cmd_vel</topic>
+        <topic>/cmd_vel_safe</topic>
         <odom_topic>/odom</odom_topic>
         <tf_topic>/tf</tf_topic>
         <frame_id>odom</frame_id>
