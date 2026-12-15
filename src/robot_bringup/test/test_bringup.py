@@ -1,5 +1,6 @@
 import importlib.util
 import math
+import os
 from collections import deque
 import pathlib
 import runpy
@@ -22,6 +23,25 @@ def load_indoor_scene():
 
 
 class BringupIntegrationTest(unittest.TestCase):
+    def test_compact_output_preserves_status_warnings_and_crashes(self):
+        output = runpy.run_path(str(ROOT / "src/robot_bringup/scripts/launch_output.py"))
+        lock = "Failed init_port fastdds_port7000: open_and_lock_file failed"
+        lines = list(output["compact_lines"]([
+            "[INFO] [rviz2-1]: process started with pid [1]",
+            "[rviz2-1] [INFO] [123.0] [rviz2]: Stereo is NOT SUPPORTED",
+            lock, f"[rviz2-1] {lock}",
+            "[startup_status.py-3] Nav2 导航   : 未就绪",
+            "[safety-2] [WARN] [124.0] [velocity_safety]: blocking base motion",
+            "[WARNING] [launch]: user interrupted with ctrl-c (SIGINT)",
+            "[ERROR] [gazebo-4]: process has died [pid 4, exit code -2, cmd 'gz']",
+            "[ERROR] [rviz2-1]: process has died [pid 1, exit code -11, cmd 'rviz2']",
+        ]))
+        self.assertEqual(len(lines), 5)
+        self.assertIn("fastdds_port7000", lines[0])
+        self.assertEqual(lines[1], "Nav2 导航   : 未就绪")
+        self.assertIn("[WARN] [velocity_safety]: blocking base motion", lines[2])
+        self.assertIn("exit code -11", lines[-1])
+
     def test_startup_retries_lost_nav_query_and_detects_rviz_and_teleop(self):
         status = runpy.run_path(str(ROOT / "src/robot_bringup/scripts/startup_status.py"))
         node = Mock()
@@ -100,6 +120,17 @@ class BringupIntegrationTest(unittest.TestCase):
             parents[child] = parent
         self.assertEqual(parents["base_link"], "base_footprint")
         self.assertEqual(parents["lidar_link"], "base_link")
+
+    def test_rviz_and_indoor_scene_use_map_frame(self):
+        bringup = ROOT / "src/robot_bringup"
+        rviz = yaml.safe_load((bringup / "config/rviz/default.rviz").read_text())
+        self.assertEqual(rviz["Visualization Manager"]["Global Options"]["Fixed Frame"], "map")
+        launch = (bringup / "launch/robot.launch.py").read_text()
+        self.assertNotIn('"-f"', launch)
+        # Nav2's bt_navigator already subscribes to RViz's /goal_pose.
+        self.assertNotIn('executable="goal_relay.py"', launch)
+        scene = (bringup / "scripts/indoor_scene.py").read_text()
+        self.assertIn('declare_parameter("frame_id", "map")', scene)
 
     def test_complete_patrol_launch_contains_task_nodes(self):
         launch = (ROOT / "src/robot_bringup/launch/robot.launch.py").read_text()
@@ -307,6 +338,80 @@ class BringupIntegrationTest(unittest.TestCase):
         self.assertEqual(safety_params["stop_distance"], 0.32)
         self.assertEqual(safety_params["scan_timeout"], 0.5)
 
+    def test_lyrical_preloads_nav2_plugins_in_scoped_group(self):
+        from launch import LaunchContext
+        from launch.actions import GroupAction, SetEnvironmentVariable
+
+        launch = runpy.run_path(str(ROOT / "src/robot_bringup/launch/robot.launch.py"))
+        with patch.dict(os.environ, ROS_DISTRO="lyrical", RMW_IMPLEMENTATION="rmw_fastrtps_cpp"), patch(
+            "ament_index_python.packages.get_package_share_directory",
+            side_effect=lambda pkg: str(ROOT / "src" / pkg),
+        ):
+            actions = launch["generate_launch_description"]().entities
+        group = next(a for a in actions if isinstance(a, GroupAction))
+        env = next(a for a in group.get_sub_entities() if isinstance(a, SetEnvironmentVariable))
+        context = LaunchContext()
+        self.assertEqual(context.perform_substitution(env.name[0]), "LD_PRELOAD")
+        preload = context.perform_substitution(env.value[0])
+        self.assertIn("libnav2_lifecycle_manager_core.so", preload)
+        self.assertIn("libsimple_charging_dock.so", preload)
+        self.assertIn("librmw_fastrtps_cpp.so", preload)
+
+    def test_simulation_runner_shuts_down_nav2_before_signaling_launch(self):
+        runner = runpy.run_path(str(ROOT / "src/robot_bringup/scripts/run_simulation.py"))
+        node = Mock()
+        client = node.create_client.return_value
+        process = Mock(pid=123)
+        process.poll.return_value = None
+        process.wait.side_effect = [KeyboardInterrupt(), 0]
+        with (
+            patch.object(runner["subprocess"], "Popen", return_value=process) as popen,
+            patch.object(runner["signal"], "signal"),
+            patch.object(runner["os"], "killpg") as killpg,
+            patch.object(runner["rclpy"], "spin_until_future_complete") as spin,
+        ):
+            node.create_client.side_effect = lambda *_: popen.assert_not_called() or client
+            killpg.side_effect = lambda *_: spin.assert_called_once()
+            self.assertEqual(runner["run"](["ros2", "launch"], node), 0)
+        popen.assert_called_once_with(["ros2", "launch"], start_new_session=True)
+        client.call_async.assert_called_once()
+        request = client.call_async.call_args.args[0]
+        self.assertEqual(request.command, runner["ManageLifecycleNodes"].Request.SHUTDOWN)
+        killpg.assert_called_once_with(123, runner["signal"].SIGINT)
+
+    def test_shutdown_does_not_resend_unconfirmed_request(self):
+        runner = runpy.run_path(str(ROOT / "src/robot_bringup/scripts/run_simulation.py"))
+        client = Mock()
+        client.call_async.return_value.done.return_value = False
+        with patch.object(runner["rclpy"], "spin_until_future_complete"):
+            with self.assertRaisesRegex(TimeoutError, "响应超时"):
+                runner["shutdown_nav2"](Mock(), client)
+        client.call_async.assert_called_once()
+
+    def test_simulation_runner_escalates_if_launch_does_not_exit(self):
+        runner = runpy.run_path(str(ROOT / "src/robot_bringup/scripts/run_simulation.py"))
+        process = Mock()
+        node = Mock()
+        node.create_client.return_value.wait_for_service.return_value = False
+        process.pid = 456
+        process.poll.return_value = None
+        process.wait.side_effect = [
+            KeyboardInterrupt(),
+            runner["subprocess"].TimeoutExpired(["ros2", "launch"], 18.0),
+            runner["subprocess"].TimeoutExpired(["ros2", "launch"], 5.0),
+            -9,
+        ]
+        with (
+            patch.object(runner["subprocess"], "Popen", return_value=process),
+            patch.object(runner["signal"], "signal"),
+            patch.object(runner["os"], "killpg") as killpg,
+        ):
+            self.assertEqual(runner["run"](["ros2", "launch"], node), -9)
+        self.assertEqual(
+            [call.args[1] for call in killpg.call_args_list],
+            [runner["signal"].SIGINT, runner["signal"].SIGTERM, runner["signal"].SIGKILL],
+        )
+
     def test_nav2_launch_disables_unconfigured_costmap_filters(self):
         launch = (ROOT / "src/robot_bringup/launch/robot.launch.py").read_text()
         self.assertIn('"use_keepout_zones": "False"', launch)
@@ -314,7 +419,7 @@ class BringupIntegrationTest(unittest.TestCase):
 
     def test_slam_mode_uses_robot_slam_and_disables_static_localization(self):
         from launch import LaunchContext
-        from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+        from launch.actions import DeclareLaunchArgument, GroupAction, IncludeLaunchDescription
         from launch.conditions import IfCondition
 
         context = LaunchContext()
@@ -324,7 +429,11 @@ class BringupIntegrationTest(unittest.TestCase):
         ):
             launch = runpy.run_path(str(ROOT / "src/robot_bringup/launch/robot.launch.py"))
             actions = launch["generate_launch_description"]().entities
-            includes = [a for a in actions if isinstance(a, IncludeLaunchDescription)]
+            includes = [
+                child for action in actions
+                for child in (action.get_sub_entities() if isinstance(action, GroupAction) else [action])
+                if isinstance(child, IncludeLaunchDescription)
+            ]
             slam = next(a for a in includes if a.condition is not None)
             source = slam.launch_description_source
             source.get_launch_description(context)

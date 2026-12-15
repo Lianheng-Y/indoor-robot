@@ -18,6 +18,8 @@ rosdep install --from-paths src --ignore-src -r -y
 
 `./build.sh` 默认启动 Gazebo 物理仿真、Nav2、任务节点、RViz 和键盘遥控终端。Gazebo 默认无 GUI，MuJoCo 和自动巡航默认关闭。除 `./build.sh` 自身选项外的参数都会透传给 launch，可覆盖脚本默认值。
 
+终端默认精简显示构建进度、启动状态、告警和错误。排查问题时用 `./build.sh -v` 查看原始输出，建图时用 `./build.sh -v mapping:=true`。
+
 ## 新终端加载环境
 
 `./build.sh` 只在启动它的那个终端里加载 ROS 和工作空间。另开终端执行 `ros2 action`、`ros2 topic`、`ros2 run` 等命令前，先加载：

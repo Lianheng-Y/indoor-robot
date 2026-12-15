@@ -113,7 +113,7 @@ def main() -> None:
         print(f"RViz 可视化 : {mark(state['rviz'])}")
     if "teleop" in state:
         print(f"键盘遥控    : {mark(state['teleop'])}")
-    print(f"任务管理     : {mark(state['task'])}")
+    print(f"任务管理    : {mark(state['task'])}")
     if not state["nav2"]:
         print("可复查：ros2 lifecycle get /bt_navigator")
     print("==============================")

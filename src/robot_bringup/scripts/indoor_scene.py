@@ -360,12 +360,13 @@ def write_mjcf(path: Path) -> None:
 def publish() -> None:
     import rclpy
     from rclpy.node import Node
+    from rclpy.signals import SignalHandlerOptions
     from rclpy.qos import DurabilityPolicy, HistoryPolicy, QoSProfile, ReliabilityPolicy
     from visualization_msgs.msg import Marker, MarkerArray
 
-    rclpy.init()
+    rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
     node = Node("indoor_scene")
-    frame = node.declare_parameter("frame_id", "odom").value
+    frame = node.declare_parameter("frame_id", "map").value
     qos = QoSProfile(
         depth=1,
         reliability=ReliabilityPolicy.RELIABLE,
@@ -405,7 +406,8 @@ def publish() -> None:
     timer = node.create_timer(2.0, lambda: pub.publish(make_array()))
     node.get_logger().info("Indoor scene ready on /environment_markers")
     try:
-        rclpy.spin(node)
+        while rclpy.ok():
+            rclpy.spin_once(node, timeout_sec=0.2)
     except KeyboardInterrupt:
         pass
     finally:

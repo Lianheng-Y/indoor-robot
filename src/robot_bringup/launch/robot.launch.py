@@ -7,8 +7,10 @@ from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
     ExecuteProcess,
+    GroupAction,
     IncludeLaunchDescription,
     LogInfo,
+    SetEnvironmentVariable,
 )
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
@@ -41,7 +43,14 @@ def generate_launch_description():
     mapping = LaunchConfiguration("mapping")
     static_localization = IfElseSubstitution(mapping, "False", "True")
     nav2_launch = str(nav2_share / "launch" / "bringup_launch.py")
+    lyrical = os.environ.get("ROS_DISTRO") == "lyrical"
     use_composition = "True"
+    # Keep Fast DDS loaded until the last discovery callbacks have stopped.
+    dds_env = {}
+    if lyrical and os.environ.get("RMW_IMPLEMENTATION", "rmw_fastrtps_cpp") == "rmw_fastrtps_cpp":
+        preload = os.environ.get("LD_PRELOAD", "")
+        dds_env["LD_PRELOAD"] = f"librmw_fastrtps_cpp.so {preload}".strip()
+
     if os.environ.get("ROS_DISTRO") == "humble":
         # Humble bringup always starts localization when its own SLAM is off.
         nav2_launch = IfElseSubstitution(
@@ -78,6 +87,28 @@ def generate_launch_description():
             "xml": str(description_share / "worlds" / "indoor_world.xml"),
         }
     ]
+
+    nav2 = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(nav2_launch),
+        launch_arguments={
+            "map": LaunchConfiguration("map"),
+            "use_sim_time": use_sim_time,
+            "slam": "False",
+            "use_localization": static_localization,
+            "serve_static_map": static_localization,
+            "params_file": LaunchConfiguration("params_file"),
+            "autostart": LaunchConfiguration("autostart"),
+            "log_level": "error",
+            "use_keepout_zones": "False",
+            "use_speed_zones": "False",
+            "use_composition": use_composition,
+        }.items(),
+    )
+    if lyrical:
+        # Keep the plugins owning lifecycle callbacks loaded until context teardown.
+        preload = dds_env.get("LD_PRELOAD", os.environ.get("LD_PRELOAD", ""))
+        nav2_preload = f"libsimple_charging_dock.so libnav2_lifecycle_manager_core.so {preload}"
+        nav2 = GroupAction([SetEnvironmentVariable("LD_PRELOAD", nav2_preload.strip()), nav2])
 
     return LaunchDescription(
         [
@@ -132,6 +163,7 @@ def generate_launch_description():
             Node(
                 package="ros_gz_bridge",
                 executable="parameter_bridge",
+                additional_env=dds_env,
                 name="ros_gz_bridge",
                 arguments=[
                     "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock",
@@ -156,6 +188,7 @@ def generate_launch_description():
             Node(
                 package="robot_state_publisher",
                 executable="robot_state_publisher",
+                additional_env=dds_env,
                 name="robot_state_publisher",
                 parameters=[{"robot_description": robot_description, **sim_time_param}],
                 output="log",
@@ -177,35 +210,12 @@ def generate_launch_description():
                 launch_arguments={"use_sim_time": use_sim_time}.items(),
                 condition=IfCondition(mapping),
             ),
-            IncludeLaunchDescription(
-                PythonLaunchDescriptionSource(nav2_launch),
-                launch_arguments={
-                    "map": LaunchConfiguration("map"),
-                    "use_sim_time": use_sim_time,
-                    "slam": "False",
-                    "use_localization": static_localization,
-                    "serve_static_map": static_localization,
-                    "params_file": LaunchConfiguration("params_file"),
-                    "autostart": LaunchConfiguration("autostart"),
-                    "log_level": "error",
-                    "use_keepout_zones": "False",
-                    "use_speed_zones": "False",
-                    "use_composition": use_composition,
-                }.items(),
-            ),
+            nav2,
             Node(
                 package="robot_bringup",
                 executable="nav2_pose_bridge.py",
                 name="nav2_pose_bridge",
                 parameters=[sim_time_param],
-                output="log",
-            ),
-            Node(
-                package="robot_bringup",
-                executable="goal_relay.py",
-                name="goal_relay",
-                parameters=[sim_time_param],
-                remappings=[("navigate_to_pose", "navigate_to_pose_robot")],
                 output="log",
             ),
             # --- visualization ---
@@ -228,11 +238,9 @@ def generate_launch_description():
             Node(
                 package="rviz2",
                 executable="rviz2",
+                additional_env=dds_env,
                 name="rviz2",
-                arguments=[
-                    "-d", str(bringup_share / "config" / "rviz" / "default.rviz"),
-                    "-f", IfElseSubstitution(mapping, "map", "odom"),
-                ],
+                arguments=["-d", str(bringup_share / "config" / "rviz" / "default.rviz")],
                 parameters=[sim_time_param],
                 output="log",
                 condition=IfCondition(LaunchConfiguration("rviz")),
