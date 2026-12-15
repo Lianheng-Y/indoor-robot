@@ -6,11 +6,12 @@ usage() {
   cat <<'EOF'
 Usage: ./build.sh [launch args...]
 
-Build the workspace and start the default full simulation.
+Build the workspace and start the simulation with RViz and keyboard teleop on, MuJoCo off.
 
 Examples:
   ./build.sh
-  ./build.sh mujoco:=false
+  ./build.sh teleop:=false
+  ./build.sh rviz:=false mujoco:=true
   ./build.sh map:=/absolute/path/to/map.yaml
 EOF
 }
@@ -57,4 +58,4 @@ pkill -f 'gz-sim-main.*indoor_world' 2>/dev/null || true
 # 局域网里有真机在发 FAST-LIO / RTK，SUBNET 发现会把两套系统混在一起
 export ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST
 
-exec ros2 launch robot_bringup robot.launch.py "$@"
+exec ros2 launch robot_bringup robot.launch.py rviz:=true mujoco:=false teleop:=true "$@"

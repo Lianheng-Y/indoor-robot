@@ -251,6 +251,8 @@ def generate_launch_description():
                         "use_sim_time": ParameterValue(use_sim_time, value_type=bool),
                         "mapping": ParameterValue(mapping, value_type=bool),
                         "mujoco": ParameterValue(LaunchConfiguration("mujoco"), value_type=bool),
+                        "rviz": ParameterValue(LaunchConfiguration("rviz"), value_type=bool),
+                        "teleop": ParameterValue(LaunchConfiguration("teleop"), value_type=bool),
                         "status_timeout": 40.0,
                     }
                 ],

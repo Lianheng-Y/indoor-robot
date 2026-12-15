@@ -16,7 +16,7 @@
 rosdep install --from-paths src --ignore-src -r -y
 ```
 
-启动内容：Gazebo 物理仿真、Nav2、任务节点和 MuJoCo 窗口。Gazebo 默认无 GUI，MuJoCo 默认开启。默认不会自动巡航或启动键盘遥控。没有 MuJoCo 依赖时，可运行 `./build.sh mujoco:=false`。除 `./build.sh` 自身选项外的参数都会透传给 launch。
+`./build.sh` 默认启动 Gazebo 物理仿真、Nav2、任务节点、RViz 和键盘遥控终端。Gazebo 默认无 GUI，MuJoCo 和自动巡航默认关闭。除 `./build.sh` 自身选项外的参数都会透传给 launch，可覆盖脚本默认值。
 
 ## 新终端加载环境
 
@@ -50,16 +50,16 @@ Nav2 默认使用示例地图 `src/robot_bringup/maps/demo_map.yaml`。切换地
 ./build.sh map:=/absolute/path/to/map.yaml
 ```
 
-常用 launch 参数：
+`./build.sh` 的常用 launch 参数如下。直接运行 `ros2 launch robot_bringup robot.launch.py` 时，RViz 和键盘遥控默认关闭，MuJoCo 默认开启。
 
 | 参数 | 默认 | 说明 |
 | --- | --- | --- |
-| `mujoco` | `true` | 是否启动 MuJoCo 可视化 |
+| `mujoco` | `false` | 是否启动 MuJoCo 可视化 |
 | `gz_gui` | `false` | 是否打开 Gazebo 窗口 |
-| `rviz` | `false` | 是否启动 RViz |
+| `rviz` | `true` | 是否启动 RViz |
 | `auto_start` | `false` | 启动后自动开始三点巡航 |
 | `mapping` | `false` | 启用在线 SLAM 建图模式 |
-| `teleop` | `false` | 用 `xdg-terminal-exec` 或 `xterm` 拉起 WASD 遥控 |
+| `teleop` | `true` | 用 `xdg-terminal-exec` 或 `xterm` 拉起 WASD 遥控 |
 | `map` | 示例地图 | Nav2 静态地图 |
 
 ## 在线 SLAM 建图
@@ -69,14 +69,14 @@ Nav2 默认使用示例地图 `src/robot_bringup/maps/demo_map.yaml`。切换地
 在桌面环境中可以同时启动 RViz 和键盘遥控。
 
 ```bash
-./build.sh mapping:=true rviz:=true teleop:=true mujoco:=false
+./build.sh mapping:=true
 ```
 
 也可以不打开图形窗口，分别在两个终端执行以下命令。新终端先按上文加载环境。
 
 ```bash
 # 终端 1
-./build.sh mapping:=true mujoco:=false
+./build.sh mapping:=true rviz:=false teleop:=false
 # 终端 2
 ros2 run robot_bringup wasd_teleop.py
 ```
@@ -90,7 +90,7 @@ ros2 run nav2_map_server map_saver_cli -f ~/indoor_map
 确认生成 `~/indoor_map.yaml` 和 `~/indoor_map.pgm` 后，先用 Ctrl+C 退出遥控和建图，再加载保存的地图进行 AMCL 定位。两个地图文件需保存在同一目录。
 
 ```bash
-./build.sh map:="$HOME/indoor_map.yaml" rviz:=true mujoco:=false
+./build.sh map:="$HOME/indoor_map.yaml"
 ```
 
 ## 导航与任务
@@ -130,10 +130,10 @@ ros2 topic echo /task_status
 
 - Gazebo 底盘接收 `/cmd_vel_safe`。Nav2 与手动控制发布的 `/cmd_vel` 经激光和本地代价地图安全检查。前进或倒退方向的激光距离小于等于 0.32 m、代价地图中机器人前后 0.32 m 范围内有障碍时，底盘会停车；近距离有障碍时也会拦截原地转向。激光数据超时会阻止底盘移动。参数位于 `src/robot_bringup/config/robot.yaml` 的 `velocity_safety` 下。
 - RViz 与 MuJoCo 根据 Gazebo 的位姿显示机器人。激光停障会在墙前留出距离，MuJoCo 当前使用跟随里程计的被动显示模式。
-- MuJoCo 默认开启，关闭时传入 `mujoco:=false`。
+- `./build.sh` 默认关闭 MuJoCo，传入 `mujoco:=true` 可开启。
 - Gazebo 默认无 GUI，传入 `gz_gui:=true` 可打开 Gazebo 窗口。
-- RViz 默认关闭，传入 `rviz:=true` 启动；也可单独运行 `rviz2 -d src/robot_bringup/config/rviz/default.rviz`。
-- 键盘遥控默认关闭。Nav2 和遥控共用 `/cmd_vel`，遥控前请先停止导航任务。传入 `teleop:=true` 会打开遥控终端，也可另开终端运行 `ros2 run robot_bringup wasd_teleop.py`。按住 WASD 或方向键移动，松开后约 0.5 秒自动停车，空格急停，Shift 加速。
+- `./build.sh` 默认开启 RViz，传入 `rviz:=false` 可关闭。也可单独运行 `rviz2 -d src/robot_bringup/config/rviz/default.rviz`。
+- `./build.sh` 默认打开键盘遥控终端，传入 `teleop:=false` 可关闭。遥控空闲时不发布速度指令。Nav2 和遥控共用 `/cmd_vel`，遥控前请先停止导航任务。按住 WASD 或方向键移动，松开后约 0.5 秒自动停车，空格停车，Shift 加速。
 
 ## 常用接口
 

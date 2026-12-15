@@ -5,7 +5,7 @@ import pathlib
 import runpy
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import xml.etree.ElementTree as ET
 
 import yaml
@@ -22,6 +22,44 @@ def load_indoor_scene():
 
 
 class BringupIntegrationTest(unittest.TestCase):
+    def test_startup_retries_lost_nav_query_and_detects_rviz_and_teleop(self):
+        status = runpy.run_path(str(ROOT / "src/robot_bringup/scripts/startup_status.py"))
+        node = Mock()
+        node.declare_parameter.side_effect = lambda name, _: Mock(value=name in ("rviz", "teleop"))
+        node.get_node_names.return_value = ["task_manager", "rviz2", "wasd_teleop"]
+        client = node.create_client.return_value
+        lost, active = Mock(), Mock()
+        lost.done.return_value = False
+        active.done.return_value = True
+        active.exception.return_value = None
+        active.result.return_value.current_state.label = "active"
+        client.call_async.side_effect = [lost, active]
+        with (
+            patch("rclpy.spin_once"),
+            patch("rclpy.spin_until_future_complete"),
+            patch("time.monotonic", side_effect=range(10)),
+        ):
+            state, nav_status = status["_wait_summary"](node, 5.0)
+        client.remove_pending_request.assert_called_once_with(lost)
+        self.assertEqual(nav_status, "成功")
+        self.assertTrue(state["nav2"] and state["rviz"] and state["teleop"])
+        self.assertNotIn("mujoco", state)
+
+    def test_teleop_leaves_cmd_vel_idle_after_stop(self):
+        teleop = runpy.run_path(str(ROOT / "src/robot_bringup/scripts/wasd_teleop.py"))
+        keys = teleop["KeyState"]()
+        self.assertIsNone(keys.get())
+        with patch("time.monotonic", return_value=1.0) as clock:
+            teleop["apply_key"]("w", keys)
+            self.assertEqual(keys.get(), (1.0, 0.0, False))
+            clock.return_value += 0.5
+            self.assertEqual(keys.get(), (0.0, 0.0, False))
+            self.assertIsNone(keys.get())
+            teleop["apply_key"]("a", keys)
+            teleop["apply_key"](" ", keys)
+            self.assertEqual(keys.get(), (0.0, 0.0, False))
+            self.assertIsNone(keys.get())
+
     def test_three_point_patrol_configuration(self):
         config = yaml.safe_load((ROOT / "src/robot_bringup/config/robot.yaml").read_text())
         task = config["task_manager"]["ros__parameters"]

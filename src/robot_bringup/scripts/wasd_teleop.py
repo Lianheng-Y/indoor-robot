@@ -30,7 +30,7 @@ HELP = """
  │ Shift    │ 冲刺                      │
  │ Ctrl+C   │ 退出                      │
  └─────────┴──────────────────────────┘
- 按住生效，松开即停。
+ 按住生效，松开约 0.5 秒后停车。遥控前请先停止导航任务。
 """
 
 
@@ -40,15 +40,23 @@ class KeyState:
         self.forward = 0.0
         self.turn = 0.0
         self.boost = False
+        self.last_input = None
 
     def set(self, forward: float, turn: float, boost: bool) -> None:
         with self.lock:
             self.forward = forward
             self.turn = turn
             self.boost = boost
+            self.last_input = time.monotonic()
 
-    def get(self) -> tuple[float, float, bool]:
+    def get(self) -> tuple[float, float, bool] | None:
         with self.lock:
+            if self.last_input is None:
+                return None
+            # Send one stop, then leave /cmd_vel to Nav2 while idle.
+            if time.monotonic() - self.last_input >= 0.5 or (self.forward == 0 and self.turn == 0):
+                self.last_input = None
+                return 0.0, 0.0, False
             return self.forward, self.turn, self.boost
 
 
@@ -86,7 +94,10 @@ class WasdTeleop(Node):
         self.get_logger().info("WASD teleop ready on /cmd_vel")
 
     def publish(self) -> None:
-        forward, turn, boost = self.keys.get()
+        command = self.keys.get()
+        if command is None:
+            return
+        forward, turn, boost = command
         scale = 1.6 if boost else 1.0
         msg = Twist()
         msg.linear.x = max(-self.max_linear, min(self.max_linear, forward * self.max_linear * scale))
@@ -100,19 +111,14 @@ def read_keys(keys: KeyState) -> None:
     fd = sys.stdin.fileno()
     old = termios.tcgetattr(fd)
     tty.setcbreak(fd)
-    last_input = time.monotonic()
     try:
         while True:
             ready = select.select([sys.stdin], [], [], 0.05)[0]
             if not ready:
-                # No key event (including no terminal auto-repeat): stop.
-                if time.monotonic() - last_input > 0.5:
-                    keys.set(0.0, 0.0, False)
                 continue
             data = os.read(fd, 16)
             if not data:
                 continue
-            last_input = time.monotonic()
             if data == b"\x03":
                 break
             # Arrow keys arrive as ESC [ A/B/C/D.

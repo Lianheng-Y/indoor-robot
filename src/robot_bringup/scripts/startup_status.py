@@ -11,22 +11,20 @@ from lifecycle_msgs.srv import GetState
 from nav_msgs.msg import OccupancyGrid, Odometry
 
 
-def _has_node(node, keyword: str) -> bool:
-    for name, _ns in node.get_node_names_and_namespaces():
-        if keyword in name:
-            return True
-    return False
-
-
-def _wait_summary(node: Node, timeout: float) -> dict:
+def _wait_summary(node: Node, timeout: float) -> tuple[dict, str]:
     odom_qos = QoSProfile(
         depth=1,
         reliability=ReliabilityPolicy.BEST_EFFORT,
         durability=DurabilityPolicy.VOLATILE,
     )
-    state = {"gz": False, "nav2": False, "task": False}
+    watched = {"task": "task_manager"}
     if node.declare_parameter("mujoco", True).value:
-        state["mujoco"] = False
+        watched["mujoco"] = "mujoco_viewer"
+    if node.declare_parameter("rviz", False).value:
+        watched["rviz"] = "rviz2"
+    if node.declare_parameter("teleop", False).value:
+        watched["teleop"] = "wasd_teleop"
+    state = dict.fromkeys(["gz", "nav2", *watched], False)
     if node.declare_parameter("mapping", False).value:
         state["slam"] = False
 
@@ -41,28 +39,39 @@ def _wait_summary(node: Node, timeout: float) -> dict:
     )
     bt_cli = node.create_client(GetState, "bt_navigator/get_state")
 
-    nav_future = None
+    nav_status = None
+    query_error = "未发现 /bt_navigator/get_state 服务"
+    next_check = 0.0
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         rclpy.spin_once(node, timeout_sec=0.2)
-        if "mujoco" in state and not state["mujoco"] and _has_node(node, "mujoco_viewer"):
-            state["mujoco"] = True
-        if not state["task"] and _has_node(node, "task_manager"):
-            state["task"] = True
-        if not state["nav2"]:
-            if nav_future is None and bt_cli.service_is_ready():
-                nav_future = bt_cli.call_async(GetState.Request())
-            if nav_future is not None and nav_future.done():
-                try:
-                    response = nav_future.result()
-                except Exception:
-                    response = None
-                nav_future = None
-                if response is not None and response.current_state.label == "active":
-                    state["nav2"] = True
+        now = time.monotonic()
+        if now >= deadline:
+            break
+        if now < next_check:
+            continue
+        next_check = now + 0.5
+        names = node.get_node_names()
+        for key, name in watched.items():
+            state[key] = name in names
+        if not state["nav2"] and bt_cli.service_is_ready():
+            # A lost startup request must not block all subsequent state checks.
+            future = bt_cli.call_async(GetState.Request())
+            rclpy.spin_until_future_complete(
+                node, future, timeout_sec=min(1.0, deadline - now)
+            )
+            if not future.done():
+                bt_cli.remove_pending_request(future)
+                query_error = "/bt_navigator/get_state 查询超时"
+            elif future.exception() is not None:
+                query_error = f"查询 bt_navigator 失败，{future.exception()}"
+            else:
+                label = future.result().current_state.label
+                state["nav2"] = label == "active"
+                nav_status = "成功" if state["nav2"] else f"未就绪（bt_navigator 为 {label}）"
         if all(state.values()):
             break
-    return state
+    return state, nav_status or f"状态未知（{query_error}）"
 
 
 def main() -> None:
@@ -73,12 +82,10 @@ def main() -> None:
         use_sim_time = node.get_parameter_or(
             "use_sim_time", Parameter("use_sim_time", value=True)
         ).value
-        timeout = float(
-            node.get_parameter_or("status_timeout", Parameter("status_timeout", value=40.0)).value
-        )
+        timeout = node.declare_parameter("status_timeout", 40.0).value
         if use_sim_time:
             node.set_parameters([Parameter("use_sim_time", value=True)])
-        state = _wait_summary(node, timeout)
+        state, nav_status = _wait_summary(node, timeout)
     except KeyboardInterrupt:
         state = None
     finally:
@@ -97,14 +104,18 @@ def main() -> None:
 
     print("========== 启动状态 ==========")
     print(f"Gazebo 仿真 : {mark(state['gz'])}")
-    print(f"Nav2 导航   : {mark(state['nav2'])}")
+    print(f"Nav2 导航   : {nav_status}")
     if "slam" in state:
         print(f"SLAM 建图   : {mark(state['slam'])}")
     if "mujoco" in state:
         print(f"MuJoCo 可视化: {mark(state['mujoco'])}")
+    if "rviz" in state:
+        print(f"RViz 可视化 : {mark(state['rviz'])}")
+    if "teleop" in state:
+        print(f"键盘遥控    : {mark(state['teleop'])}")
     print(f"任务管理     : {mark(state['task'])}")
     if not state["nav2"]:
-        print("             bt_navigator 未 active，导航目标会被拒")
+        print("可复查：ros2 lifecycle get /bt_navigator")
     print("==============================")
 
 
