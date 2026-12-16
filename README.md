@@ -169,8 +169,8 @@ ros2 topic hz /odom
 
 ## 配置与开发
 
-- `src/robot_bringup/config/robot.yaml`：底盘、点控制器和任务参数。
-- `src/robot_bringup/config/nav2_params.yaml`：Nav2、代价地图和速度链参数。
+- `src/robot_bringup/config/robot.yaml`：底盘、安全检查和任务参数。
+- `src/robot_bringup/config/nav2_params.yaml`：Nav2 的 MPPI 控制器、代价地图和速度链参数。
 - `src/robot_slam/config/mapper_params_online_async.yaml` 配置激光范围、地图分辨率和建图更新阈值。
 - `src/robot_bringup/config/ros2_control.yaml`：控制器管理器和差速控制器参数。
 - `src/robot_description/urdf/`：机器人 Xacro、传感器和 Gazebo 插件。

@@ -4,7 +4,6 @@ find_package(ament_cmake REQUIRED)
 install(DIRECTORY launch config maps behavior_trees DESTINATION share/${PROJECT_NAME})
 install(PROGRAMS
   scripts/indoor_scene.py
-  scripts/goal_relay.py
   scripts/wasd_teleop.py
   scripts/mujoco_viewer.py
   scripts/nav2_pose_bridge.py
