@@ -13,8 +13,7 @@ def compact_lines(lines):
         # ROS already includes the logger name, so omit the process and timestamp.
         line = re.sub(r"^\[[^]]+\] (\[\w+\]) \[\d+\.\d+\] ", r"\1 ", line)
         if line.startswith("[INFO] "):
-            if line.startswith(("[INFO] [task_manager]: Task status: ",
-                                "[INFO] [goal_relay]: Relayed goal ")) and not line.endswith(": idle"):
+            if line.startswith("[INFO] [task_manager]: Task status: ") and not line.endswith(": idle"):
                 yield line
             continue
         port = re.search(r"Failed init_port (fastdds_port\d+): open_and_lock_file failed", line)
